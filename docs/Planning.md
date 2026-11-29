@@ -762,7 +762,21 @@ Nhánh `main` giữ nguyên, không nhận file nào từ bước này.
     - Số file raw nhỏ tăng: `raw/daily_ohlcv` 4.680 file (51MB), `raw/foreign_flow` 3.479 file (40MB). Là đầu vào cho bài đo storage (trước/sau gộp), không gộp tại chỗ.
     - Quy tắc trạng thái của collector khối ngoại: khoá theo (mã, ngày bắt đầu, ngày kết thúc), nên chạy lại trong cùng ngày bỏ qua mã đã xong, sang ngày khác thì tải lại cả lịch sử của mã (khoảng 3 request).
 
+15. **Đợt B (29/11/2026): lịch giao dịch, DQ 5 nhóm cho các bảng batch, tin RSS.**
+    - `clean/trading_calendar` suy ra từ VNINDEX của `clean/daily_ohlcv`: 4.345 ngày lịch từ 05/01/2015 tới 27/11/2026, 2.971 ngày giao dịch, 134 ngày thường không giao dịch (nghỉ lễ). Job nằm trong `make etl-clean-ref`.
+    - Job DQ các bảng batch (`make dq-tables`; `make dq` = bảng batch rồi nến phút; `make counts` in số dòng từng bảng): 88 chỉ số thuộc 5 nhóm, ghi `curated/dq_report`, 63 giây. **Mọi chỉ số mới ở mức chỉ đo** (không ngưỡng, không ảnh hưởng kết luận); ngưỡng đề xuất nằm trong JSON (`suggested_thresholds`) và `jobs/dq/README.md`, chưa áp dụng.
+    - Số đo lần đầu (29/11/2026):
+      - Completeness: nến ngày có 99,34% số (mã, phiên) kỳ vọng (thiếu 7.014 trên 1.060.428); 60 mã dưới 99%, 14 mã dưới 95%, thấp nhất CRV 65,7%. Khối ngoại 99,92%, thấp nhất 97,6%. 257 mã có nến từ 01/2015. Vĩ mô đủ 10 chuỗi, khoảng trống dài nhất 6 ngày (DCOILBRENTEU), trễ nhất 3 ngày.
+      - Uniqueness: không bảng nào có khoá trùng (5 bảng clean và raw nến ngày).
+      - Validity nến ngày: **32 dòng có giá không dương** (nguồn VCI trả giá 0 ở một số mã, dồn vào 12/08/2016 và 23/07/2018), 659 dòng `low` cao hơn giá mở/đóng, 695 dòng `high` thấp hơn giá mở/đóng, 3 dòng `high` thấp hơn `low`; các dòng này dồn vào những mã từng giao dịch ở sàn khác (TCI, ABR, ADP, PDV, BMJ, ...). Khối ngoại: 990 dòng `room_left` âm (17 ngày ở nhiều mã), không dòng nào lệch `net_vol`.
+      - Bước nhảy giá: 4.973 (mã, phiên) lệch quá 7,5%, 2.648 quá 10% (thuộc 92 mã), 105 quá 20%. Trong 50 bước lớn nhất: 17 do giá 0 của nguồn, 2 do khoảng trống dài giữa hai phiên, 31 còn lại nằm ở 2015–2022 trên các mã từng ở sàn khác (biên độ UPCOM ±15%, HNX ±10%). Phiên 09/11/2026 của VBB, VFG, VNL, SFI được gắn ghi chú `nen_ngay_chua_ap_dieu_chinh_2026_11_09` (lợi suất quan sát −1,2% / −4,0% / −3,7% / −0,8%; bước giả kỳ vọng −3,5% / −2,5% / −3,7% / −4,0%), không tính là lỗi mới.
+      - Đối chiếu chéo VCI ↔ VNDirect (raw, 32 mã, 74.420 cặp từ 2015): giá đóng cửa lệch không quá 0,1% ở 93,2% số cặp, không quá 1% ở 99,3%, lớn nhất 6,9%; lợi suất ngày lệch không quá 0,1 điểm phần trăm ở 99,84%, 30 ngày lệch quá 1 điểm (MCH, SHB, VIB, BSR: hai nguồn đặt ngày điều chỉnh khác nhau); khối lượng lệch không quá 1% ở 99,8%. 6 mã có đoạn dài hai nguồn lệch một tỷ lệ cố định 0,1–0,5%.
+    - Tin RSS: client (thư viện chuẩn, không cần feedparser), producer vào topic `market_news`, job streaming vào `raw/market_news`, job clean. Ba feed đều dùng được: VnExpress kinh doanh, CafeF thị trường chứng khoán, Vietstock cổ phiếu. Phiên thử: 2 lượt quét cách nhau khoảng 20 phút, 6 request, mỗi lượt 130 tin (60 / 50 / 20), không tin nào bị loại, không lần nào 429/403. Lượt hai gửi lại đúng 130 tin đó; job streaming bỏ hết vì trùng `news_id`, `raw/market_news` và `clean/market_news` vẫn 130 dòng.
+
 ### Việc còn mở và rủi ro (29/11/2026)
+
+- Lớp clean nến ngày CHƯA loại 32 dòng giá không dương và các dòng sai quan hệ OHLC của nguồn VCI; phần phân tích phải lọc `close > 0` cho tới khi quy tắc clean được duyệt.
+- `clean/daily_ohlcv` có mã chỉ số `VN30` (từ danh sách mẫu) ngoài 412 cổ phiếu và VNINDEX; không có trong hồ sơ công ty và khối ngoại.
 
 - Còn 3 file ẩn không dùng nữa trong `raw/macro_daily/source=yahoo/` (`_TNX.parquet`, `_GSPC.parquet`, `_VIX.parquet`, tổng 181KB). Spark không đọc chúng nên không ảnh hưởng kết quả; chưa xoá vì xoá dữ liệu trên PC cần được duyệt.
 - `raw/daily_ohlcv/source=vndirect/year=2026/` có thêm HTV và HU1 từ lần VCI lỗi 502; lớp clean vẫn chọn dòng VCI nên không ảnh hưởng.
