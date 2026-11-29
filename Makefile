@@ -32,6 +32,7 @@ PROFILE_ARGS ?=
 RSS_ARGS     ?= --max-polls 1
 NEWS_ARGS    ?=
 DQT_ARGS     ?=
+CURATED_ARGS ?=
 # Regroup existing raw/intraday_history files into one row group per month (no VCI calls).
 REGROUP_ARGS ?=
 SPARK_SUBMIT := docker exec spark-driver spark-submit
@@ -53,7 +54,7 @@ endif
         ingest-daily ingest-intraday-history regroup-intraday-history replay stream-intraday-once \
         verify-replay etl-clean etl-clean-ref dq-intraday e2e-sample \
         ingest-macro ingest-foreign-flow ingest-profile \
-        rss-once stream-news-once dq dq-tables counts
+        rss-once stream-news-once dq dq-tables counts curated market-sql
 
 help:
 	@echo "Targets:"
@@ -88,6 +89,8 @@ help:
 	@echo "  dq-tables [DQT_ARGS=]   5 check groups on the batch tables (measure only) -> curated/dq_report"
 	@echo "  dq [DQ_ARGS=] [DQT_ARGS=]   dq-tables then dq-intraday"
 	@echo "  counts             row counts and date ranges of every raw/clean/curated table"
+	@echo "  curated [CURATED_ARGS=]   build curated market_daily and symbol_daily_features from clean"
+	@echo "  market-sql         Spark SQL analytics: market, breadth, liquidity, foreign flow (JSON)"
 	@echo "  dq-intraday [DQ_ARGS=]   intraday_1m checks (day coverage, minute vs daily volume)"
 	@echo "  e2e-sample         whole sample pipeline in order; fails if any step fails"
 	@echo "  clean-all CONFIRM=yes   down + DELETE ALL VOLUMES (HDFS, Kafka, collector state)"
@@ -324,6 +327,14 @@ dq-tables:
 	@$(call spark_job,$(JOBS_DIR)/dq/tables_dq.py $(DQT_ARGS))
 
 dq: dq-tables dq-intraday
+
+curated:
+	@echo "== curated: market_daily, symbol_daily_features"
+	@$(call spark_job,$(JOBS_DIR)/analytics/build_curated.py $(CURATED_ARGS))
+
+market-sql:
+	@echo "== Spark SQL: market, breadth, liquidity, foreign flow"
+	@$(call spark_job,$(JOBS_DIR)/analytics/market_sql.py)
 
 counts:
 	@echo "== row counts per table"
