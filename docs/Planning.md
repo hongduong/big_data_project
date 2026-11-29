@@ -55,6 +55,7 @@ Ngày 05/01/2015, FPT: VCI trả 6.489,7 đồng; VNDirect trả `adClose` 6,49 
   - Nến phút, đợt 2 (382 mã ngoài VN30): 22.004.598 dòng, 1.491 file, 482,2MB (chưa nhân bản), 956 request ở 1 request/giây, khoảng 18 phút, không lỗi, không 429/403. Trung bình mã ngoài VN30 khoảng 57.600 dòng, 2,5 request; mã ở giữa khoảng 38.000 dòng.
   - Bảng `raw/intraday_history` sau đợt 2: 412 mã, 26.833.717 dòng, 1.607 file, 585,3MB (1,17GB sau nhân bản).
   - Nến ngày: tải thêm 382 mã từ VCI, 1.528 request (một request mỗi mã mỗi năm), 350.577 dòng; `clean/daily_ohlcv` 379.762 dòng, 414 mã (gồm VNINDEX).
+  - Đợt A ngày 29/11/2026 (mục 8, quyết định 14): nến ngày VCI từ 2015 3.717 request, nến ngày VNDirect cho VN30 360, vĩ mô 13, hồ sơ 2, khối ngoại 1.152; tổng 5.244 request, không lần nào bị 429/403.
 
 ### 0.5 Rủi ro còn lại của nguồn
 
@@ -746,7 +747,26 @@ Nhánh `main` giữ nguyên, không nhận file nào từ bước này.
      - DQ sau đó đạt ở cả ba lượt: 412 mã độ đủ 99,94%, mã thấp nhất BRC 99,04%, còn 189 (mã, ngày) thiếu nến chưa đối chiếu nguồn (đều ở mã có độ đủ từ 99%); VN30 100%; 382 mã 99,93%.
      - Lượt dò dấu vân tay của chế độ tăng dần khi mọi tháng đều là ứng viên (đo bằng cách gọi thẳng bước đọc + dò trên 39 tháng, chỉ đọc, không gọi nguồn, không ghi): 27.809.351 dòng raw, 60 phân vùng xáo trộn, 49 giây (đếm 20 giây, dò 29 giây), đỉnh worker 2,46GB trên 4GB. Dưới mức 3,2GB nên chưa cần chia lô bước này. Cả lượt tăng dần khi nguồn điều chỉnh giá một mã = bước dò này rồi dựng lại theo lô (đỉnh 3,08GB).
 
+14. **Đợt A của phần còn lại (29/11/2026): tải dữ liệu nền cho curated và phân tích.** Mọi lượt tải chạy Chủ nhật 29/11/2026, 1 request/giây mỗi nguồn, không lần nào bị 429/403.
+
+    | Việc | Request | Dòng raw | Ghi chú |
+    |---|---|---|---|
+    | Nến ngày VCI từ 2015, 412 mã và VNINDEX | 3.717 (một request mỗi mã mỗi năm, kể cả năm trước ngày niêm yết) | 759.663 dòng mới | 62 phút. VCI trả 502 liên tiếp khoảng 20 giây lúc 09:35: hai đơn vị (HTV, HU1 năm 2026) rơi sang VNDirect, sau đó lấy lại từ VCI bằng 2 request |
+    | Nến ngày VNDirect cho VN30 từ 2015 (đối chiếu chéo, có giá gốc) | 360 (30 mã × 12 năm) | 74.125 | 6 phút. Job nến ngày thêm cờ `--only-source`, trạng thái tách file riêng theo nguồn |
+    | Vĩ mô: Yahoo 6 chuỗi, FRED 4 chuỗi, từ 2015 | 10 (và 3 request tải lại ba chuỗi) | 29.995 | FRED `SP500` chỉ có từ 28/11/2016; FRED có 383 ngày không có giá trị (ngày nghỉ) |
+    | Hồ sơ công ty (VNDirect `stocks` và `industry_classification` cấp 2) | 2 | 412 | 410 mã có ngành, AMY và DVV chưa có; cả 412 mã có ngày niêm yết |
+    | Khối ngoại VNDirect từ 30/08/2018, 412 mã và VNINDEX | 1.152 (3 request mỗi mã có đủ lịch sử, 1 request cho mã mới; trang 1.000 dòng) | 791.508 | 19 phút cho 408 mã sau lượt thử 5 mã (13 request) |
+
+    - Lớp clean sau đợt này: `daily_ohlcv` 1.053.414 dòng (trước 380.898; nguồn chọn vẫn là VCI, dòng VNDirect chỉ nằm ở raw); `foreign_flow` 791.508 dòng, 413 mã, không dòng nào bị loại, không dòng nào lệch `net_vol`; `macro_daily` 29.612 dòng, 10 chuỗi (bỏ 383 dòng không có giá trị); `company_profile` 412 dòng. Ba job clean mới chạy bằng `make etl-clean-ref` (57–76 giây cả ba).
+    - Lỗi đã gặp và sửa: collector vĩ mô đặt tên file theo mã chuỗi, ba chuỗi `^TNX`, `^GSPC`, `^VIX` thành file bắt đầu bằng `_` nên Spark coi là file ẩn và bỏ qua (clean chỉ có 7 chuỗi). Nay tên bắt đầu bằng `_` hoặc `.` được thêm `s` phía trước (`s_TNX.parquet`); ba chuỗi đã tải lại.
+    - Số file raw nhỏ tăng: `raw/daily_ohlcv` 4.680 file (51MB), `raw/foreign_flow` 3.479 file (40MB). Là đầu vào cho bài đo storage (trước/sau gộp), không gộp tại chỗ.
+    - Quy tắc trạng thái của collector khối ngoại: khoá theo (mã, ngày bắt đầu, ngày kết thúc), nên chạy lại trong cùng ngày bỏ qua mã đã xong, sang ngày khác thì tải lại cả lịch sử của mã (khoảng 3 request).
+
 ### Việc còn mở và rủi ro (29/11/2026)
+
+- Còn 3 file ẩn không dùng nữa trong `raw/macro_daily/source=yahoo/` (`_TNX.parquet`, `_GSPC.parquet`, `_VIX.parquet`, tổng 181KB). Spark không đọc chúng nên không ảnh hưởng kết quả; chưa xoá vì xoá dữ liệu trên PC cần được duyệt.
+- `raw/daily_ohlcv/source=vndirect/year=2026/` có thêm HTV và HU1 từ lần VCI lỗi 502; lớp clean vẫn chọn dòng VCI nên không ảnh hưởng.
+- AMY và DVV chưa có mã ngành ở nguồn VNDirect.
 
 - 26 mã ngoài VN30 có dấu hiệu chuyển sàn giống BSR/MCH (nến ngoài giờ HOSE tới một ngày, rồi 5–18 phiên trống, rồi theo mẫu HOSE): GDA, BVB, AFX, VBB, HIO, KLB, VAB, NTC, ANT, PDV, MZG, ECO, GHC, DSC, TAL, TSA, DSH, BMJ, MCM, VVS, VTP, NAB, GEE, TCI, HTG, HNA. Đã ghi vào `dq_notes.yaml` (28/11/2026) như BSR/MCH; suy ra từ dữ liệu, chưa đối chiếu nguồn niêm yết; ECO và HNA bằng chứng yếu hơn.
 - Clean `--full` dùng tới 3,6GB trên giới hạn 4GB mỗi worker (mục 5(a)); lượt tăng dần dựng lại cả 39 tháng ngày 28/11 đạt đỉnh 3,7GB trên 4GB. Con số này là trần của cấu hình chứ không tăng tuyến tính theo dữ liệu: tiến trình worker khoảng 0,34GB cộng heap executor 3GB cộng bộ nhớ ngoài heap; phần dư cho bộ nhớ ngoài heap còn khoảng 0,35GB. Lượt dựng lại 11 tháng đạt đỉnh 3,0GB, 1 tháng 1,3–1,5GB. ĐÃ XỬ LÝ 29/11/2026: dựng lại theo lô 12 tháng, đỉnh còn 3,08GB (quyết định 13). Lô lớn nhất hiện là một năm đầy (khoảng 8,5 triệu dòng raw); đỉnh sẽ tăng theo số dòng của một năm, không theo cả bảng.
