@@ -1,6 +1,9 @@
 """clean -> curated/symbol_daily_features: feature theo (symbol, phiên t) cho mô hình T+5.
 
-Phạm vi: cổ phiếu của universe (quyết định A); phiên = các nến của chính mã đó, cửa sổ đếm theo
+Phạm vi: cổ phiếu của universe (quyết định A), chỉ phần TỪ ngày niêm yết HOSE (quyết định
+29/11/2026: nến và dòng khối ngoại có trade_date >= `listed_date` của clean company_profile; null
+-> giữ hết; cắt trước mọi cửa sổ nên phiên HOSE đầu tiên có ret_1d null và các feature lịch sử
+null tới khi đủ phiên HOSE; xem `_common`); phiên = các nến của chính mã đó, cửa sổ đếm theo
 số nến của mã. Giá đã điều chỉnh bước giá giả đã biết (quyết định B) trước mọi phép tính.
 
 Feature (c_k = close của nến thứ k trước t của cùng mã; null nếu chưa đủ lịch sử):
@@ -39,11 +42,15 @@ from typing import TYPE_CHECKING, Any
 from stocklake.analytics._common import (
     PREDICTION_TIME_VN,
     MissingCleanTable,
+    before_listing_col,
     clean_read_locks,
     contract_select,
+    cut_to_hose_listing,
+    empty_hose_listing_report,
+    hose_listing_report,
     prediction_ts_col,
     read_table,
-    universe_symbols,
+    universe_listing,
     waited_s,
     write_overwrite_swap,
 )
@@ -318,7 +325,10 @@ def _empty_result(steps: tuple[KnownPriceStep, ...]) -> dict[str, Any]:
         "first_trade_date": None,
         "last_trade_date": None,
         "null_counts": dict.fromkeys(FEATURES, 0),
+        "ret_1d_abs_gt_10pct": 0,
+        "ret_1d_abs_gt_7_5pct": 0,
         "label": {"non_null": 0, "ones": 0, "share_up": None},
+        "hose_listing_filter": empty_hose_listing_report(),
         "leakage_guard": {"rows_checked": 0, "violations": 0, "sample": []},
         "known_price_steps": {
             "entries": [s.to_json() for s in steps],
@@ -377,7 +387,7 @@ def run_symbol_daily_features(
                 base,
                 ("symbol", "trade_date", "close", "volume", "available_at"),
             )
-            profile = read_table(spark, "clean", "company_profile", base, ("symbol",))
+            profile = read_table(spark, "clean", "company_profile", base, ("symbol", "listed_date"))
             if daily is None or profile is None:
                 pairs = (("daily_ohlcv", daily), ("company_profile", profile))
                 missing = [n for n, d in pairs if d is None]
@@ -392,7 +402,7 @@ def run_symbol_daily_features(
             macro_cols = ("series_id", "obs_date", "value", "available_at")
             macro_raw = read_table(spark, "clean", "macro_daily", base, macro_cols)
 
-            universe = keep(universe_symbols(profile))
+            universe = keep(universe_listing(profile))
             result["universe"]["symbols"] = universe.count()
             tagged = keep(
                 daily.join(universe.withColumn("_in_universe", F.lit(True)), "symbol", "left")
@@ -403,6 +413,9 @@ def run_symbol_daily_features(
             ).collect()[0]
             result["universe"]["daily_rows_in"] = int(counts["n"])
             result["universe"]["daily_rows_dropped"] = int(counts["dropped"] or 0)
+            result["hose_listing_filter"] = hose_listing_report(
+                tagged.filter(F.col("_in_universe").isNotNull()), universe
+            )
             dropped = (
                 tagged.filter(F.col("_in_universe").isNull())
                 .select("symbol")
@@ -415,7 +428,7 @@ def run_symbol_daily_features(
 
             flows = None
             if flow_raw is not None:
-                flows = keep(flow_raw.join(universe, "symbol", "left_semi"))
+                flows = keep(cut_to_hose_listing(flow_raw, universe))
                 result["foreign_flow"]["rows_used"] = flows.count()
             macro = None
             if macro_raw is not None:
@@ -432,10 +445,15 @@ def run_symbol_daily_features(
 
         # Ngoài khoá: chỉ dùng bản đã persist.
         stocks = apply_price_steps(
-            tagged.filter(F.col("_in_universe").isNotNull()).drop("_in_universe"), steps
+            tagged.filter(F.col("_in_universe").isNotNull() & ~before_listing_col()).drop(
+                "_in_universe", "listed_date"
+            ),
+            steps,
         )
         result["universe"]["daily_rows_used"] = (
-            result["universe"]["daily_rows_in"] - result["universe"]["daily_rows_dropped"]
+            result["universe"]["daily_rows_in"]
+            - result["universe"]["daily_rows_dropped"]
+            - result["hose_listing_filter"]["rows_before_listing_dropped"]
         )
         adj = stocks.filter(F.col(FACTOR_COL) != 1.0)
         result["known_price_steps"]["adjusted_rows"] = adj.count()
@@ -459,6 +477,8 @@ def run_symbol_daily_features(
             F.count("label_up_t5").alias("label_n"),
             F.sum(F.coalesce(F.col("label_up_t5"), F.lit(0))).alias("label_ones"),
             F.sum(F.when(F.col("flow_stale"), 1).otherwise(0)).alias("stale"),
+            F.sum(F.when(F.abs(F.col("ret_1d")) > 0.10, 1).otherwise(0)).alias("jump10"),
+            F.sum(F.when(F.abs(F.col("ret_1d")) > 0.075, 1).otherwise(0)).alias("jump75"),
             *null_aggs,
         ).collect()[0]
         result["rows"] = int(st["n"])
@@ -466,6 +486,8 @@ def run_symbol_daily_features(
         if st["first"] is not None:
             result["first_trade_date"] = st["first"].isoformat()
             result["last_trade_date"] = st["last"].isoformat()
+        result["ret_1d_abs_gt_10pct"] = int(st["jump10"] or 0)
+        result["ret_1d_abs_gt_7_5pct"] = int(st["jump75"] or 0)
         result["null_counts"] = {c: int(st[c] or 0) for c in FEATURES}
         n_label = int(st["label_n"] or 0)
         ones = int(st["label_ones"] or 0)

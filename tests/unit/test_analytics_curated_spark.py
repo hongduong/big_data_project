@@ -90,8 +90,10 @@ def flow(symbol, d, net_val):
     }
 
 
-def profile(symbol, icb="8355"):
-    return {"symbol": symbol, "exchange": "HOSE", "icb_code": icb}
+def profile(symbol, icb="8300", listed=D1):
+    """Hồ sơ HOSE; `listed` mặc định D1 = phiên đầu của mọi fixture (không cắt dòng nào).
+    `listed=None` -> listed_date null."""
+    return {"symbol": symbol, "exchange": "HOSE", "icb_code": icb, "listed_date": listed}
 
 
 def days(n, start=D1, weekdays_only=True):
@@ -166,6 +168,12 @@ def test_market_daily_breadth_universe_and_totals(spark, tmp_path):
     assert res["sessions_without_stock_bars"] == 1  # D1: chưa mã nào có phiên trước
     assert res["null_foreign_net_val"] == 2
     assert res["known_price_steps"]["adjusted_rows"] == 0
+    assert res["hose_listing_filter"] == {
+        "rows_before_listing_dropped": 0,
+        "symbols_with_rows_dropped": 0,
+        "symbols_fully_dropped": [],
+        "listed_date_null_symbols": 0,
+    }
 
     df = read_curated(spark, "market_daily", base)
     assert df.columns == list(get_schema("curated", "market_daily").column_names)
@@ -227,10 +235,14 @@ def test_market_sql_four_topics(spark, tmp_path):
     tk = res["topics"]["thanh_khoan"]
     assert [r["symbol"] for r in tk["top_symbols"]] == ["BBB", "AAA", "CCC"]
     assert tk["top_symbols"][0]["avg_daily_value"] == pytest.approx(12400 / 3)
-    assert tk["top_symbols"][0]["icb_code"] == "8355"
+    assert tk["top_symbols"][0]["icb_code"] == "8300"
+    assert tk["top_symbols"][0]["industry_name"] == "Ngân hàng"
+    assert {r["symbol"]: r["industry_name"] for r in tk["top_symbols"]}["CCC"] == "Không rõ"
     ind = {r["icb_code"]: r for r in tk["by_industry"]}
-    assert ind["8355"]["symbols"] == 2
-    assert ind["8355"]["avg_daily_value"] == pytest.approx((3200 + 12400) / 3)
+    assert ind["8300"]["symbols"] == 2
+    assert ind["8300"]["industry_name"] == "Ngân hàng"
+    assert ind["8300"]["avg_daily_value"] == pytest.approx((3200 + 12400) / 3)
+    assert ind["2357"]["industry_name"] == "Không rõ"  # mã không có trong bảng tên
     assert ind["2357"]["avg_daily_value"] == pytest.approx(550 / 3)
 
     kn = res["topics"]["khoi_ngoai"]
@@ -437,3 +449,166 @@ def test_leakage_guard_fails_and_writes_nothing(spark, tmp_path):
     assert out["ok"] is False and "rò rỉ" in out["error"]
     assert out["tables"]["symbol_daily_features"]["leakage_guard"]["violations"] == 1
     assert not (tmp_path / "curated" / "symbol_daily_features").exists()
+
+
+# ---------------------------------------------------------------- cắt theo niêm yết HOSE
+
+
+def hose_fixture(spark, base):
+    """HHH: niêm yết D3, có nến D1..D4 với bước nhảy giả giữa D2 (10) và D3 (20); NNN: listed_date
+    null, nến D1..D3; AAA: niêm yết D1 (không bị cắt). Khối ngoại HHH có dòng D1, D2 (trước niêm
+    yết) và D3, D4."""
+    rows = [
+        bar("HHH", d, c) for d, c in zip((D1, D2, D3, D4), (10.0, 10.0, 20.0, 21.8), strict=True)
+    ]
+    rows += [bar("NNN", d, c) for d, c in zip((D1, D2, D3), (5.0, 6.0, 5.0), strict=True)]
+    rows += [bar("AAA", d, c) for d, c in zip((D1, D2, D3, D4), (1.0, 2.0, 2.0, 1.0), strict=True)]
+    rows += [bar("VNINDEX", d, 1000.0, 0) for d in (D1, D2, D3, D4)]
+    write_clean(spark, "daily_ohlcv", rows, base)
+    write_clean(
+        spark,
+        "company_profile",
+        [profile("HHH", listed=D3), profile("NNN", listed=None), profile("AAA")],
+        base,
+    )
+    write_clean(
+        spark,
+        "foreign_flow",
+        [flow("HHH", D1, 1000), flow("HHH", D2, 2000), flow("HHH", D3, 3), flow("HHH", D4, 4)],
+        base,
+    )
+    write_clean(
+        spark,
+        "trading_calendar",
+        [{"trade_date": d, "is_trading_day": True} for d in (D1, D2, D3, D4)],
+        base,
+    )
+
+
+def test_hose_listing_filter_market_daily(spark, tmp_path):
+    from stocklake.analytics.curated import run_market_daily
+
+    base = f"file://{tmp_path}"
+    hose_fixture(spark, base)
+    res = run_market_daily(spark, base=base, lock_fs=False, price_steps=())
+    assert res["hose_listing_filter"] == {
+        "rows_before_listing_dropped": 2,  # HHH D1, D2
+        "symbols_with_rows_dropped": 1,
+        "symbols_fully_dropped": [],
+        "listed_date_null_symbols": 1,
+    }
+    assert res["daily_rows_in"] == 15
+    assert res["daily_rows_dropped_universe"] == 4  # VNINDEX
+    assert res["daily_rows_used"] == 15 - 4 - 2
+    got = {r["trade_date"]: r for r in read_curated(spark, "market_daily", base).collect()}
+    # D1: chưa mã nào có phiên trước. D2: NNN tăng, AAA tăng (HHH chưa niêm yết).
+    assert (got[D1]["advancers"], got[D1]["decliners"], got[D1]["unchanged"]) == (0, 0, 0)
+    assert (got[D2]["advancers"], got[D2]["decliners"], got[D2]["unchanged"]) == (2, 0, 0)
+    # D3: HHH là phiên HOSE đầu (không có close trước) -> không thuộc nhóm nào, không tính "tăng
+    # từ 10 lên 20"; chỉ NNN giảm và AAA đứng giá.
+    assert (got[D3]["advancers"], got[D3]["decliners"], got[D3]["unchanged"]) == (0, 1, 1)
+    assert got[D3]["total_volume"] == 200 and got[D3]["total_value"] == 5 * 100 + 2 * 100.0
+    # D4: HHH 20 -> 21,8 tăng, AAA giảm; NNN không có nến D4.
+    assert (got[D4]["advancers"], got[D4]["decliners"], got[D4]["unchanged"]) == (1, 1, 0)
+    assert got[D4]["total_volume"] == 200
+    assert got[D1]["vnindex_close"] == 1000.0  # chỉ số không bị cắt
+
+
+def test_hose_listing_filter_symbol_features(spark, tmp_path):
+    from stocklake.analytics.curated import run_symbol_daily_features
+
+    base = f"file://{tmp_path}"
+    hose_fixture(spark, base)
+    res = run_symbol_daily_features(spark, base=base, lock_fs=False, price_steps=())
+    assert res["hose_listing_filter"] == {
+        "rows_before_listing_dropped": 2,
+        "symbols_with_rows_dropped": 1,
+        "symbols_fully_dropped": [],
+        "listed_date_null_symbols": 1,
+    }
+    assert res["universe"]["daily_rows_in"] == 15
+    assert res["universe"]["daily_rows_dropped"] == 4
+    assert res["universe"]["daily_rows_used"] == 9
+    assert res["rows"] == 9  # 2 dòng HHH trước niêm yết biến mất
+    assert res["leakage_guard"]["violations"] == 0
+    assert res["leakage_guard"]["rows_checked"] == 9
+    assert res["foreign_flow"]["rows_used"] == 2  # chỉ dòng khối ngoại D3, D4
+    # |ret_1d| > 10%: NNN D2 (+20%), D3 (-16,7%), AAA D2 (+100%), D4 (-50%); > 7,5%: thêm HHH D4
+    # (+9%). Nhảy giả 10 -> 20 của HHH đã bị cắt nên không được đếm.
+    assert res["ret_1d_abs_gt_10pct"] == 4
+    assert res["ret_1d_abs_gt_7_5pct"] == 5
+
+    r = {
+        (x["symbol"], x["trade_date"]): x
+        for x in read_curated(spark, "symbol_daily_features", base).collect()
+    }
+    assert ("HHH", D1) not in r and ("HHH", D2) not in r
+    assert r[("HHH", D3)]["ret_1d"] is None  # phiên HOSE đầu: không có close trước
+    assert r[("HHH", D3)]["foreign_net_5d"] is None
+    assert r[("HHH", D4)]["ret_1d"] == pytest.approx(0.09)
+    assert r[("NNN", D1)]["ret_1d"] is None and r[("NNN", D2)]["ret_1d"] == pytest.approx(0.2)
+    assert res["null_counts"]["ret_1d"] == 3  # đầu chuỗi của HHH, NNN, AAA
+
+
+def test_hose_flow_before_listing_not_used_in_foreign_net_5d(spark, tmp_path):
+    from stocklake.analytics.curated import run_symbol_daily_features
+
+    base = f"file://{tmp_path}"
+    ds = days(9)
+    listed = ds[3]
+    write_clean(spark, "daily_ohlcv", [bar("HHH", d, 10.0) for d in ds], base)
+    write_clean(spark, "company_profile", [profile("HHH", listed=listed)], base)
+    # dòng trước niêm yết có giá trị rất lớn: dùng nhầm là thấy ngay
+    write_clean(
+        spark,
+        "foreign_flow",
+        [flow("HHH", d, 10**6 if i < 3 else 2 ** (i - 3)) for i, d in enumerate(ds)],
+        base,
+    )
+    res = run_symbol_daily_features(spark, base=base, lock_fs=False, price_steps=())
+    assert res["foreign_flow"]["rows_used"] == 6
+    assert res["hose_listing_filter"]["rows_before_listing_dropped"] == 3
+    r = {x["trade_date"]: x for x in read_curated(spark, "symbol_daily_features", base).collect()}
+    assert sorted(r) == ds[3:]
+    assert r[ds[7]]["foreign_net_5d"] is None  # mới có 4 dòng HOSE trước t
+    assert r[ds[8]]["foreign_net_5d"] == 1 + 2 + 4 + 8 + 16  # dòng HOSE ds[3..7]
+
+
+def test_hose_listing_fully_dropped_symbol(spark, tmp_path):
+    from stocklake.analytics.curated import run_market_daily, run_symbol_daily_features
+
+    base = f"file://{tmp_path}"
+    write_clean(
+        spark,
+        "daily_ohlcv",
+        [bar("LATE", D1, 10.0), bar("LATE", D2, 11.0), bar("AAA", D1, 5.0), bar("AAA", D2, 6.0)],
+        base,
+    )
+    write_clean(
+        spark,
+        "company_profile",
+        [profile("LATE", listed=dt.date(2030, 1, 1)), profile("AAA")],
+        base,
+    )
+    feats = run_symbol_daily_features(spark, base=base, lock_fs=False, price_steps=())
+    assert feats["hose_listing_filter"]["symbols_fully_dropped"] == ["LATE"]
+    assert feats["symbols"] == 1 and feats["rows"] == 2
+    md = run_market_daily(spark, base=base, lock_fs=False, price_steps=())
+    assert md["hose_listing_filter"]["symbols_fully_dropped"] == ["LATE"]
+    assert md["hose_listing_filter"]["rows_before_listing_dropped"] == 2
+
+
+def test_market_sql_uses_hose_cut(spark, tmp_path):
+    from stocklake.analytics.curated import run_market_daily
+    from stocklake.analytics.sql import run_market_sql
+
+    base = f"file://{tmp_path}"
+    hose_fixture(spark, base)
+    run_market_daily(spark, base=base, lock_fs=False, price_steps=())
+    res = run_market_sql(spark, base=base, lock_fs=False, price_steps=())
+    assert res["ok"] is True, res["error"]
+    top = {r["symbol"]: r for r in res["topics"]["thanh_khoan"]["top_symbols"]}
+    assert top["HHH"]["sessions_traded"] == 2  # D3, D4; D1, D2 trước niêm yết bị cắt
+    assert top["NNN"]["sessions_traded"] == 2  # cửa sổ D2..D4
+    kn = res["topics"]["khoi_ngoai"]
+    assert [(r["symbol"], r["net_value"]) for r in kn["top_net_buy"]] == [("HHH", 7.0)]

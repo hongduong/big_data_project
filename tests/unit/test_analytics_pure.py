@@ -8,6 +8,7 @@ import pytest
 
 from stocklake.analytics._common import jsonable, ordered_tables, prediction_time
 from stocklake.analytics.curated import TABLES, parse_tables
+from stocklake.analytics.icb import ICB_SUPERSECTORS, UNKNOWN_INDUSTRY, industry_name
 from stocklake.analytics.price_steps import (
     KnownPriceStep,
     load_price_steps,
@@ -161,3 +162,22 @@ def test_queries_reference_only_known_views():
         assert "SELECT" in sql
         for view in ("daily_ohlcv", "foreign_flow", "company_profile"):
             assert view not in sql, f"{name} phải dùng temp view, không đọc bảng thô"
+
+
+# ---------------------------------------------------------------- tên ngành ICB
+
+
+def test_icb_mapping_has_19_supersectors_and_names():
+    assert len(ICB_SUPERSECTORS) == 19
+    assert all(len(c) == 4 and c.isdigit() for c in ICB_SUPERSECTORS)
+    assert industry_name("0500") == "Dầu khí"
+    assert industry_name("8300") == "Ngân hàng"
+    assert industry_name("9500") == "Công nghệ thông tin"
+    assert industry_name(" 8600 ") == "Bất động sản"
+    assert industry_name(500) == "Dầu khí"  # số nguyên đệm 0
+
+
+def test_icb_unknown_and_null_codes():
+    assert UNKNOWN_INDUSTRY == "Không rõ"
+    for code in (None, "", "8355", "abcd", "9999"):
+        assert industry_name(code) == "Không rõ", code

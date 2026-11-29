@@ -1,6 +1,9 @@
 """clean -> curated/market_daily: tổng hợp thị trường theo phiên.
 
 Định nghĩa (một dòng mỗi ngày `is_trading_day` của clean trading_calendar):
+- Cắt theo niêm yết HOSE (quyết định 29/11/2026): mỗi cổ phiếu chỉ dùng nến có trade_date >=
+  `listed_date` của clean company_profile (null -> giữ hết), cắt TRƯỚC khi tính close phiên trước
+  nên phiên HOSE đầu tiên của mã không thuộc tập nào; xem `_common`. Dòng VNINDEX không bị cắt.
 - Tập mã của phiên D: cổ phiếu trong universe (quyết định A: có trong clean company_profile, bỏ
   VNINDEX/VN30) có nến ngày D VÀ có giá đóng cửa phiên trước của chính mã đó (phiên đầu tiên của
   một mã không thuộc tập nào). Giá đã điều chỉnh bước giá giả đã biết (quyết định B) trước khi so.
@@ -29,10 +32,13 @@ from stocklake.analytics._common import (
     INDEX_SYMBOL,
     TOTAL_VALUE_BASIS,
     MissingCleanTable,
+    before_listing_col,
     clean_read_locks,
     contract_select,
+    empty_hose_listing_report,
+    hose_listing_report,
     read_table,
-    universe_symbols,
+    universe_listing,
     waited_s,
     write_overwrite_swap,
 )
@@ -118,6 +124,7 @@ def _empty_result(steps: tuple[KnownPriceStep, ...]) -> dict[str, Any]:
         "daily_rows_in": 0,
         "daily_rows_used": 0,
         "daily_rows_dropped_universe": 0,
+        "hose_listing_filter": empty_hose_listing_report(),
         "known_price_steps": {
             "entries": [s.to_json() for s in steps],
             "adjusted_rows": 0,
@@ -153,7 +160,7 @@ def run_market_daily(
             daily = read_table(
                 spark, "clean", "daily_ohlcv", base, ("symbol", "trade_date", "close", "volume")
             )
-            profile = read_table(spark, "clean", "company_profile", base, ("symbol",))
+            profile = read_table(spark, "clean", "company_profile", base, ("symbol", "listed_date"))
             if daily is None or profile is None:
                 pairs = (("daily_ohlcv", daily), ("company_profile", profile))
                 missing = [n for n, d in pairs if d is None]
@@ -163,7 +170,7 @@ def run_market_daily(
             )
             cal = read_table(spark, "clean", "trading_calendar", base)
 
-            universe = universe_symbols(profile).persist(StorageLevel.MEMORY_AND_DISK)
+            universe = universe_listing(profile).persist(StorageLevel.MEMORY_AND_DISK)
             persisted.append(universe)
             result["universe_symbols"] = universe.count()
 
@@ -178,6 +185,8 @@ def run_market_daily(
             ).collect()[0]
             result["daily_rows_in"] = int(counts["n"])
             result["daily_rows_dropped_universe"] = int(counts["dropped"] or 0)
+            in_universe = tagged.filter(F.col("_in_universe").isNotNull())
+            result["hose_listing_filter"] = hose_listing_report(in_universe, universe)
             vnindex = tagged.filter(F.col("symbol") == INDEX_SYMBOL).select(
                 "trade_date", F.col("close").alias("vnindex_close")
             )
@@ -203,10 +212,17 @@ def run_market_daily(
             result["lock_waited_s"] = waited_s(handles)
         # Ngoài khoá: chỉ dùng bản đã persist.
         stocks = apply_price_steps(
-            tagged.filter(F.col("_in_universe").isNotNull()).drop("_in_universe"), steps
+            tagged.filter(F.col("_in_universe").isNotNull() & ~before_listing_col()).drop(
+                "_in_universe", "listed_date"
+            ),
+            steps,
         )
         adj = stocks.filter(F.col(FACTOR_COL) != 1.0)
-        result["daily_rows_used"] = result["daily_rows_in"] - result["daily_rows_dropped_universe"]
+        result["daily_rows_used"] = (
+            result["daily_rows_in"]
+            - result["daily_rows_dropped_universe"]
+            - result["hose_listing_filter"]["rows_before_listing_dropped"]
+        )
         result["known_price_steps"]["adjusted_rows"] = adj.count()
         result["known_price_steps"]["adjusted_symbols"] = sorted(
             r["symbol"] for r in adj.select("symbol").distinct().collect()

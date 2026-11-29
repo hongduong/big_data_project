@@ -7,6 +7,10 @@ chạy bằng `spark.sql` trên các temp view:
   đã biết (quyết định B): symbol, trade_date, close, volume.
 - `stock_flow`: clean foreign_flow của universe: symbol, trade_date, net_val.
 - `profile`: clean company_profile của universe: symbol, exchange, icb_code.
+- `icb_names`: bảng tên ngành tĩnh (icb_code, industry_name) từ `stocklake.analytics.icb`; kết
+  quả có `industry_name` cạnh mỗi `icb_code` (mã lạ/null -> "Không rõ").
+Cắt niêm yết HOSE (quyết định 29/11/2026): `stock_daily` và `stock_flow` chỉ có dòng với
+trade_date >= listed_date của mã (listed_date null -> giữ hết), xem `_common`.
 Khối ngoại toàn thị trường lấy từ `market_daily.foreign_net_val` (dòng VNINDEX của foreign_flow).
 
 "Giá trị" = close điều chỉnh × volume: XẤP XỈ (clean không có cột giá trị khớp lệnh), giống
@@ -26,11 +30,13 @@ from typing import TYPE_CHECKING, Any
 from stocklake.analytics._common import (
     TOTAL_VALUE_BASIS,
     clean_read_locks,
+    cut_to_hose_listing,
     jsonable,
     read_table,
-    universe_symbols,
+    universe_listing,
     waited_s,
 )
+from stocklake.analytics.icb import ICB_SUPERSECTORS, UNKNOWN_INDUSTRY
 from stocklake.analytics.price_steps import KnownPriceStep, apply_price_steps, load_price_steps
 from stocklake.common.logging import get_logger
 from stocklake.contracts import table_path
@@ -43,7 +49,7 @@ log = get_logger(__name__)
 
 CLEAN_TABLES = ("daily_ohlcv", "company_profile", "foreign_flow")
 WINDOW_SESSIONS = 250
-VIEWS = ("market_daily", "stock_daily", "stock_flow", "profile")
+VIEWS = ("market_daily", "stock_daily", "stock_flow", "profile", "icb_names")
 
 # Cửa sổ 250 phiên gần nhất (dùng lại trong nhiều truy vấn).
 _LAST_SESSIONS = f"""
@@ -128,11 +134,13 @@ LIMIT 10"""
 Q_LIQUIDITY_TOP_SYMBOLS = f"""{_WINDOW_VALUES}
 SELECT v.symbol,
        p.icb_code,
+       coalesce(n.industry_name, '{UNKNOWN_INDUSTRY}') AS industry_name,
        count(*) AS sessions_traded,
        sum(v.value) / max(v.n_sessions) AS avg_daily_value
 FROM v
 LEFT JOIN profile p ON v.symbol = p.symbol
-GROUP BY v.symbol, p.icb_code
+LEFT JOIN icb_names n ON p.icb_code = n.icb_code
+GROUP BY v.symbol, p.icb_code, n.industry_name
 ORDER BY avg_daily_value DESC, v.symbol
 LIMIT 20"""
 
@@ -146,12 +154,14 @@ ind AS (
     LEFT JOIN profile p ON v.symbol = p.symbol
     GROUP BY coalesce(p.icb_code, 'khong_ro')
 )
-SELECT icb_code,
-       symbols,
-       avg_daily_value,
-       round(avg_daily_value / sum(avg_daily_value) OVER (), 4) AS value_share
+SELECT ind.icb_code,
+       coalesce(n.industry_name, '{UNKNOWN_INDUSTRY}') AS industry_name,
+       ind.symbols,
+       ind.avg_daily_value,
+       round(ind.avg_daily_value / sum(ind.avg_daily_value) OVER (), 4) AS value_share
 FROM ind
-ORDER BY avg_daily_value DESC, icb_code"""
+LEFT JOIN icb_names n ON ind.icb_code = n.icb_code
+ORDER BY ind.avg_daily_value DESC, ind.icb_code"""
 
 # (d) Khối ngoại toàn thị trường theo năm (dòng VNINDEX), số phiên mua/bán ròng
 Q_FOREIGN_MARKET_YEARLY = """
@@ -256,7 +266,11 @@ def run_market_sql(
                 spark, "clean", "daily_ohlcv", base, ("symbol", "trade_date", "close", "volume")
             )
             profile = read_table(
-                spark, "clean", "company_profile", base, ("symbol", "exchange", "icb_code")
+                spark,
+                "clean",
+                "company_profile",
+                base,
+                ("symbol", "exchange", "icb_code", "listed_date"),
             )
             if daily is None or profile is None:
                 result["error"] = "Thiếu clean daily_ohlcv hoặc company_profile"
@@ -265,17 +279,21 @@ def run_market_sql(
             flow = read_table(
                 spark, "clean", "foreign_flow", base, ("symbol", "trade_date", "net_val")
             )
-            universe = universe_symbols(profile)
+            listing = universe_listing(profile)
+            universe = listing.select("symbol")
             md.createOrReplaceTempView("market_daily")
-            apply_price_steps(daily.join(universe, "symbol", "left_semi"), steps).select(
+            apply_price_steps(cut_to_hose_listing(daily, listing), steps).select(
                 "symbol", "trade_date", "close", "volume"
             ).createOrReplaceTempView("stock_daily")
-            profile.withColumn("symbol", F.upper(F.trim("symbol"))).join(
-                universe, "symbol", "left_semi"
-            ).createOrReplaceTempView("profile")
+            profile.select("symbol", "exchange", "icb_code").withColumn(
+                "symbol", F.upper(F.trim("symbol"))
+            ).join(universe, "symbol", "left_semi").createOrReplaceTempView("profile")
+            spark.createDataFrame(
+                list(ICB_SUPERSECTORS.items()), "icb_code string, industry_name string"
+            ).createOrReplaceTempView("icb_names")
             if flow is None:
                 flow = spark.createDataFrame([], "symbol string, trade_date date, net_val double")
-            flow.join(universe, "symbol", "left_semi").createOrReplaceTempView("stock_flow")
+            cut_to_hose_listing(flow, listing).createOrReplaceTempView("stock_flow")
 
             win = _rows(spark, "Q_WINDOW")
             result["window"] = win[0] if win else None

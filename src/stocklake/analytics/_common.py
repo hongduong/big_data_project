@@ -6,6 +6,14 @@ nhỏ của etl (kiểm đường dẫn, owner khoá...) được chép lại �
 Universe (quyết định A): chỉ các mã có trong clean `company_profile` (trừ mã chỉ số), cộng
 `VNINDEX` ở chỗ cần giá trị chỉ số; dòng `VN30` luôn bị loại.
 
+Cắt theo ngày niêm yết HOSE (quyết định 29/11/2026): với mỗi cổ phiếu chỉ dùng dữ liệu TỪ ngày
+`listed_date` của clean `company_profile` (nến ngày và dòng khối ngoại có `trade_date >=
+listed_date`); clean không đổi. `listed_date` null -> giữ mọi dòng của mã và đếm ở
+`listed_date_null_symbols`. Cắt TRƯỚC mọi phép tính cửa sổ (nên phiên HOSE đầu tiên không có giá
+đóng cửa phiên trước). Dòng chỉ số (VNINDEX) không bị ảnh hưởng. Chỉ cắt ở các hàm
+`universe_listing` / `cut_to_hose_listing` / `hose_listing_report` dưới đây, dùng chung cho cả hai
+job curated và job SQL.
+
 Khoá: đọc clean dưới khoá đọc `clean.<bảng>`, xin theo thứ tự cố định `LOCK_ORDER` (giống DQ). Mọi
 action đọc clean (persist + count) phải xong TRONG khối khoá; tính toán và ghi curated sau đó chạy
 trên bản đã persist (MEMORY_AND_DISK), ngoài khoá.
@@ -133,6 +141,69 @@ def universe_symbols(profile: DataFrame) -> DataFrame:
         .filter(F.col("symbol").isNotNull() & ~F.col("symbol").isin(*INDEX_SYMBOLS))
         .distinct()
     )
+
+
+def universe_listing(profile: DataFrame) -> DataFrame:
+    """Hai cột (symbol, listed_date): mã cổ phiếu của universe + ngày niêm yết HOSE.
+
+    Một dòng mỗi mã; nhiều dòng hồ sơ cùng mã -> lấy `listed_date` nhỏ nhất (bỏ qua null), null
+    chỉ khi mọi dòng đều null. Cùng tập mã với `universe_symbols`.
+    """
+    from pyspark.sql import functions as F
+
+    return (
+        profile.select(F.upper(F.trim(F.col("symbol"))).alias("symbol"), "listed_date")
+        .filter(F.col("symbol").isNotNull() & ~F.col("symbol").isin(*INDEX_SYMBOLS))
+        .groupBy("symbol")
+        .agg(F.min("listed_date").alias("listed_date"))
+    )
+
+
+def before_listing_col(date_col: str = "trade_date") -> Column:
+    """Cột boolean: dòng nằm TRƯỚC ngày niêm yết (cần cột `listed_date`; null -> false)."""
+    from pyspark.sql import functions as F
+
+    return F.col("listed_date").isNotNull() & (F.col(date_col) < F.col("listed_date"))
+
+
+def cut_to_hose_listing(df: DataFrame, listing: DataFrame) -> DataFrame:
+    """Giữ dòng của mã trong `listing` (universe) có `trade_date >= listed_date` (hoặc
+    listed_date null). `df` cần cột symbol, trade_date; kết quả không có cột `listed_date`."""
+    return df.join(listing, "symbol", "inner").filter(~before_listing_col()).drop("listed_date")
+
+
+def hose_listing_report(universe_rows: DataFrame, listing: DataFrame) -> dict[str, Any]:
+    """Khối `hose_listing_filter` của kết quả job.
+
+    `universe_rows`: dòng nến của universe (TRƯỚC khi cắt) có cột symbol, trade_date,
+    listed_date. `listing`: kết quả `universe_listing`.
+    """
+    from pyspark.sql import functions as F
+
+    per = universe_rows.groupBy("symbol").agg(
+        F.count(F.lit(1)).alias("n"),
+        F.sum(F.when(before_listing_col(), 1).otherwise(0)).alias("n_before"),
+    )
+    tot = per.agg(
+        F.sum("n_before").alias("dropped"),
+        F.sum(F.when(F.col("n_before") > 0, 1).otherwise(0)).alias("with_dropped"),
+    ).collect()[0]
+    fully = per.filter((F.col("n_before") == F.col("n")) & (F.col("n") > 0)).orderBy("symbol")
+    return {
+        "rows_before_listing_dropped": int(tot["dropped"] or 0),
+        "symbols_with_rows_dropped": int(tot["with_dropped"] or 0),
+        "symbols_fully_dropped": [r["symbol"] for r in fully.select("symbol").collect()],
+        "listed_date_null_symbols": listing.filter(F.col("listed_date").isNull()).count(),
+    }
+
+
+def empty_hose_listing_report() -> dict[str, Any]:
+    return {
+        "rows_before_listing_dropped": 0,
+        "symbols_with_rows_dropped": 0,
+        "symbols_fully_dropped": [],
+        "listed_date_null_symbols": 0,
+    }
 
 
 def write_overwrite_swap(spark: SparkSession, df: DataFrame, path: str) -> None:
