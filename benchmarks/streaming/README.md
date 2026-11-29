@@ -53,6 +53,8 @@ Mã thoát: 0 mọi tốc độ đo xong; 1 có tốc độ lỗi (vẫn ghi k�
 Không xoá gì: topic, `/bench/streaming/<run_id>/` (đầu ra + checkpoint) và file metrics trên
 driver để nguyên. Dọn tay khi cần.
 
+**`--cleanup`** (mặc định TẮT, không dọn): sau khi đã ghi kết quả, xoá `/bench/streaming/<run_id>`, các topic `bench-<run_id>-r<rate>` và `/tmp/stocklake-bench/<run_id>` trong spark-driver. Mỗi mục qua kiểm tra chặt (topic phải bắt đầu `bench-` và chứa run_id; không bao giờ đụng `intraday_prices`, `market_news`...). Chỉ dọn khi mọi tốc độ thành công; `--cleanup-on-failure` để dọn cả khi lỗi (mặc định giữ lại và in đường dẫn). Lỗi khi dọn chỉ cảnh báo; kết quả ghi ở `details.cleanup` trong JSON. Ví dụ: `make bench-streaming BENCH_ARGS=--cleanup`.
+
 ## Định nghĩa latency
 
 Theo Planning 5b: latency một bản ghi = thời điểm commit của micro-batch chứa nó − `produced_ts`

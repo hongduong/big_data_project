@@ -18,6 +18,10 @@ Số đo: gửi (= giao thành công tới Kafka), bản ghi phân biệt, mất
 trùng = tổng − phân biệt, thời gian từ lúc khởi động lại tới batch đầu commit, tới lúc bắt kịp,
 latency p50/p95 của bản tin gửi lúc job chết. Kết luận rút từ số đo (`fault_verdict`).
 
+`--cleanup` (mặc định tắt): sau khi ghi kết quả xoá `/bench/fault_tolerance/<run_id>`, topic
+`bench-<run_id>-consumer` và `/tmp/stocklake-bench/<run_id>` trong spark-driver; chỉ khi thành công
+trừ khi có `--cleanup-on-failure`.
+
 Kết quả: suite `fault_tolerance`, run_id `fault_tolerance-consumer-<ts>` ->
 `benchmarks/results/fault_tolerance_fault_tolerance-consumer-<ts>.json` + `.csv`.
 """
@@ -220,6 +224,21 @@ def run(a: argparse.Namespace, run_id: str) -> dict[str, Any]:
     return out
 
 
+def cleanup_consumer(
+    a: argparse.Namespace, run_id: str, jpath: Path | None, *, ok: bool
+) -> dict[str, Any]:
+    """Dọn những gì lần chạy consumer tạo ra (HDFS, topic, metrics trong spark-driver)."""
+    return common.cleanup_run(
+        a,
+        run_id,
+        jpath,
+        ok=ok,
+        hdfs=[f"/bench/fault_tolerance/{run_id}"],
+        topics=[h.topic_name(run_id, "consumer")],
+        driver_tmp=[f"{h.DRIVER_TMP}/{run_id}"],
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--rate", type=float, default=2000.0, help="msg/giây")
@@ -236,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--warmup", type=float, default=5.0)
     p.add_argument("--drain-timeout", type=float, default=300.0)
     p.add_argument("--run-id", help="Mặc định fault_tolerance-consumer-<UTC ts>")
+    common.add_cleanup_args(p)
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--trial", dest="trial", action="store_true", default=True)
     mode.add_argument("--official", dest="trial", action="store_false")
@@ -266,18 +286,20 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as e:  # noqa: BLE001 - vẫn ghi kết quả lỗi
         common.log(f"LỖI: {e}")
         first = str(e).splitlines()[0] if str(e) else type(e).__name__
-        common.write_results(
+        jpath, _ = common.write_results(
             SUITE, run_id, [], config, trial=a.trial, notes=[f"lỗi: {first}"],
             details={"error": str(e)},
         )  # fmt: skip
+        cleanup_consumer(a, run_id, jpath, ok=False)
         return 1
     notes = [res["verdict"]]
     if res.get("unmatched_records"):
         notes.append(f"{res['unmatched_records']} bản ghi không gán được batch (latency thiếu)")
     if res["recovery"].get("catch_up_ms") is None:
         notes.append("không xác định được lúc bắt kịp (không có tồn đọng khi chạy lại?)")
-    common.write_results(SUITE, run_id, fault_rows(res), config, trial=a.trial, notes=notes,
-                         details=res)  # fmt: skip
+    jpath, _ = common.write_results(SUITE, run_id, fault_rows(res), config, trial=a.trial,
+                                    notes=notes, details=res)  # fmt: skip
+    cleanup_consumer(a, run_id, jpath, ok=bool(res.get("drained")))
     return 0 if res.get("drained") else 1
 
 

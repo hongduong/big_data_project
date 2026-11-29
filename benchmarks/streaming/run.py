@@ -3,14 +3,18 @@
 `make bench-streaming` = `python3 benchmarks/streaming/run.py`. Mỗi tốc độ:
 
 1. kiểm không có ứng dụng Spark nào khác đang chạy (quy ước nhóm);
-2. tạo topic Kafka riêng `bench-<run_id>-r<rate>` (6 partition, không xoá sau khi đo);
+2. tạo topic Kafka riêng `bench-<run_id>-r<rate>` (6 partition, mặc định không xoá sau khi đo);
 3. khởi động `intraday_to_raw.py` chạy liên tục (processingTime `--trigger`) ở nền với đầu ra
    `/bench/streaming/<run_id>/rate=<r>/out`, checkpoint `.../chk`, topic riêng, startingOffsets
    earliest; chờ batch đầu tiên (query + executor sẵn sàng) rồi chờ thêm `--warmup` giây;
 4. phát lại đúng rate × seconds bản tin (`--max-messages`) từ `--days` ngày VN30 gần nhất;
 5. chờ job đọc + commit hết (offset cuối = số đã gửi) hoặc hết `--drain-timeout`;
 6. dừng job sạch (SIGTERM), chạy `latency_job.py` tính latency theo `replay_run_id`;
-7. ghi dung lượng `/bench/streaming/<run_id>/rate=<r>` (không xoá gì).
+7. ghi dung lượng `/bench/streaming/<run_id>/rate=<r>` (mặc định không xoá gì).
+
+`--cleanup` (sau khi đã ghi kết quả, chỉ khi mọi tốc độ thành công trừ khi có
+`--cleanup-on-failure`): xoá `/bench/streaming/<run_id>`, các topic `bench-<run_id>-r<rate>` và
+thư mục metrics `/tmp/stocklake-bench/<run_id>` trong spark-driver.
 
 Kết quả: `benchmarks/results/streaming_<run_id>.json` + `.csv` (common.write_results).
 """
@@ -184,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--drain-timeout", type=float, default=300.0)
     p.add_argument("--cooldown", type=float, default=10.0, help="Nghỉ giữa hai tốc độ (giây)")
     p.add_argument("--run-id", help="Mặc định streaming-<UTC ts>")
+    common.add_cleanup_args(p)
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--trial", dest="trial", action="store_true", default=True)
     mode.add_argument("--official", dest="trial", action="store_false")
@@ -235,9 +240,20 @@ def main(argv: list[str] | None = None) -> int:
         "stream_conf": STREAM_CONF_NOTE,
         "latency_definition": LATENCY_DEFINITION,
     }
-    common.write_results(SUITE, run_id, rows, config, trial=a.trial, notes=notes, details=details)
+    jpath, _ = common.write_results(
+        SUITE, run_id, rows, config, trial=a.trial, notes=notes, details=details
+    )
     for n in notes:
         common.log(f"ghi chú: {n}")
+    common.cleanup_run(
+        a,
+        run_id,
+        jpath,
+        ok=not failed,
+        hdfs=[f"/bench/streaming/{run_id}"],
+        topics=[h.topic_name(run_id, f"r{r}") for r in rates],
+        driver_tmp=[f"{h.DRIVER_TMP}/{run_id}"],
+    )
     return 1 if failed else 0
 
 
