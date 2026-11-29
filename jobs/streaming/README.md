@@ -7,9 +7,9 @@ Chủ: Tuyền.
 | File | Chạy ở | Việc |
 |---|---|---|
 | `send_sample.py` | collector | Gửi vài bản tin mẫu |
-| `replay.py` | collector | Phát lại nến phút từ HDFS `raw/intraday_history` (đọc theo chunk tháng; `--days 5` hoặc `--start/--end`, `--group sample\|vn30`, `--symbols`, `--rate`, `--run-id`); in ReplayResult JSON |
+| `replay.py` | collector | Phát lại nến phút từ HDFS `raw/intraday_history` (đọc theo chunk tháng; `--days 5` hoặc `--start/--end`, `--group sample\|vn30`, `--symbols`, `--rate`, `--run-id`; benchmark: `--topic`, `--max-messages`); in ReplayResult JSON |
 | `intraday_producer.py` | collector | Producer nến phút realtime VCI (`--once` hoặc vòng lặp trong giờ giao dịch) |
-| `intraday_to_raw.py` | spark-driver (spark-submit) | Kafka `intraday_prices` -> `/data/raw/intraday_prices` (`--available-now`, `--metrics-file`) |
+| `intraday_to_raw.py` | spark-driver (spark-submit) | Kafka `intraday_prices` -> `/data/raw/intraday_prices` (`--available-now`, `--trigger`, `--metrics-file`; benchmark: `--topic`, `--output`, `--checkpoint`) |
 | `rss_producer.py` | collector | Producer tin tức RSS (vnexpress, cafef, vietstock) -> Kafka `market_news` (`--poll-seconds`, `--max-polls`, `--feeds`) |
 | `news_to_raw.py` | spark-driver (spark-submit) | Kafka `market_news` -> `/data/raw/market_news` (`--available-now`, `--trigger`, `--starting-offsets`) |
 | `verify_replay.py` | spark-driver (spark-submit) | So số bản ghi phân biệt ở raw với số đã gửi của một `replay_run_id` |
@@ -45,6 +45,12 @@ symbols, target_rate, achieved_rate, read_seconds, months`. `achieved_rate` = `s
 giữa lần gửi đầu và cuối (msg/giây thực tế); `read_seconds` = tổng thời gian đọc + giải mã lịch
 sử (nằm trong luồng nền, không cộng vào `seconds`); `months` = số chunk tháng đã đọc. Nếu
 `achieved_rate` < 95% `target_rate` (và chạy từ 1 giây trở lên) job ghi cảnh báo WARNING.
+
+Tham số cho benchmark (`benchmarks/streaming`, `benchmarks/fault_tolerance/consumer.py`), mặc định
+giữ nguyên hành vi cũ: `replay.py --topic <t>` gửi vào topic khác `intraday_prices` (cùng schema),
+`--max-messages N` dừng sau đúng N bản tin; `intraday_to_raw.py --topic <t> --output <dir>
+--checkpoint <dir>` đọc topic đó và ghi ra thư mục riêng, không đụng bảng thật và checkpoint thật.
+Mỗi dòng metrics có thêm `end_offset_total` (tổng endOffset mọi partition của batch).
 
 Dừng sạch job `intraday_to_raw.py` chạy liên tục: gửi SIGTERM cho tiến trình Python (không phải
 JVM spark-submit), job gọi `query.stop()` rồi thoát mã 0; checkpoint giữ nguyên.

@@ -190,10 +190,32 @@ def progress_dict(progress: Any) -> dict[str, Any]:
     raise TypeError(f"Không đọc được progress kiểu {type(progress).__name__}")
 
 
+def _offset_total(offsets: Any) -> int | None:
+    """Tổng offset mọi partition của một offset Kafka trong progress.
+
+    Dạng `{"topic": {"0": 12, "1": 7}}` (dict, hoặc chuỗi JSON tuỳ bản pyspark). Topic chỉ
+    dùng cho một lần chạy và bắt đầu từ offset 0 thì tổng này = số bản tin đã đọc tới.
+    """
+    if isinstance(offsets, str):
+        try:
+            offsets = json.loads(offsets)
+        except ValueError:
+            return None
+    if not isinstance(offsets, Mapping):
+        return None
+    total = 0
+    for parts in offsets.values():
+        if not isinstance(parts, Mapping):
+            return None
+        total += sum(int(v) for v in parts.values())
+    return total
+
+
 def progress_to_metrics(p: Mapping[str, Any], observe_name: str = OBSERVE_NAME) -> dict[str, Any]:
     """Một dòng metrics gọn từ progress JSON của Spark.
 
     commit_ms = trigger_start_ms + trigger_execution_ms (Planning 5b).
+    end_offset_total = tổng endOffset của các nguồn (benchmark dùng để biết đã đọc hết chưa).
     """
     duration = p.get("durationMs") or {}
     start_ms = _ts_ms(p.get("timestamp"))
@@ -202,6 +224,7 @@ def progress_to_metrics(p: Mapping[str, Any], observe_name: str = OBSERVE_NAME) 
     dropped = sum(
         int(op.get("numRowsDroppedByWatermark") or 0) for op in p.get("stateOperators") or []
     )
+    ends = [_offset_total(src.get("endOffset")) for src in p.get("sources") or []]
     return {
         "query": p.get("name"),
         "run_id": p.get("runId"),
@@ -216,6 +239,7 @@ def progress_to_metrics(p: Mapping[str, Any], observe_name: str = OBSERVE_NAME) 
         "parsed_rows": observed.get("rows"),
         "rejected_rows": observed.get("rejected") or 0,
         "dropped_by_watermark": dropped,
+        "end_offset_total": sum(ends) if ends and None not in ends else None,
     }
 
 
@@ -290,19 +314,21 @@ def start_intraday_stream(
     fail_on_data_loss: bool = True,
     bootstrap: str | None = None,
     dedup_watermark: str = DEDUP_WATERMARK,
+    topic: str | None = None,
 ) -> StreamingQuery:
     """Khởi động query Kafka intraday_prices -> raw Parquet (phân vùng trade_date).
 
     failOnDataLoss mặc định true: offset đã mất (hết retention, topic bị tạo lại khi
     checkpoint còn) thì query dừng có lỗi thay vì bỏ qua âm thầm -> số đếm raw không lệch.
     `starting_offsets` chỉ dùng khi checkpoint mới; có checkpoint thì chạy tiếp từ đó.
+    `topic` mặc định intraday_prices; benchmark đọc topic riêng (cùng schema).
     """
     from stocklake.common.config import get_settings
 
     reader = (
         spark.readStream.format("kafka")
         .option("kafka.bootstrap.servers", bootstrap or get_settings().kafka_bootstrap)
-        .option("subscribe", INTRADAY_PRICES.name)
+        .option("subscribe", topic or INTRADAY_PRICES.name)
         .option("startingOffsets", starting_offsets)
         .option("failOnDataLoss", "true" if fail_on_data_loss else "false")
     )
@@ -367,6 +393,7 @@ def run_intraday_to_raw(
     metrics_file: str | None = None,
     checkpoint: str | None = None,
     output: str | None = None,
+    topic: str | None = None,
 ) -> dict[str, Any]:
     """Điểm vào cho jobs/streaming/intraday_to_raw.py: tạo session, chạy tới khi dừng."""
     from stocklake.common.spark import get_spark
@@ -382,6 +409,7 @@ def run_intraday_to_raw(
         checkpoint=checkpoint,
         output=output,
         max_offsets_per_trigger=max_offsets_per_trigger,
+        topic=topic,
     )
     try:
         await_or_stop_on_sigterm(query)

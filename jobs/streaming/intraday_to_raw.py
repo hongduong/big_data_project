@@ -15,6 +15,7 @@ def main() -> None:
     p.add_argument("--metrics-file", help="File JSON Lines metrics mỗi batch (trên driver)")
     p.add_argument("--checkpoint", help="Ghi đè checkpoint (mặc định /checkpoints/intraday_to_raw)")
     p.add_argument("--output", help="Ghi đè thư mục ra (mặc định /data/raw/intraday_prices)")
+    p.add_argument("--topic", help="Ghi đè topic Kafka (mặc định intraday_prices; benchmark)")
     a = p.parse_args()
     summary = run_intraday_to_raw(
         available_now=a.available_now,
@@ -24,6 +25,7 @@ def main() -> None:
         metrics_file=a.metrics_file,
         checkpoint=a.checkpoint,
         output=a.output,
+        topic=a.topic,
     )
     print(json.dumps(summary), flush=True)
 

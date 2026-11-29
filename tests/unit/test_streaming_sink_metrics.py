@@ -128,3 +128,21 @@ def test_query_ending_by_itself_is_not_stopped():
     q = _FakeQuery(ends_at=3)
     await_or_stop_on_sigterm(q, poll_s=0.01)
     assert not q.stopped and q.waits == 3
+
+
+def test_end_offset_total_from_sources():
+    srcs = [{"description": "KafkaV2[Subscribe[t]]",
+             "endOffset": {"t": {"0": 100, "1": 50, "2": 0}}}]  # fmt: skip
+    assert progress_to_metrics({**PROGRESS, "sources": srcs})["end_offset_total"] == 150
+    as_str = [{"endOffset": json.dumps({"t": {"0": 7, "1": 3}})}]
+    assert progress_to_metrics({**PROGRESS, "sources": as_str})["end_offset_total"] == 10
+    assert progress_to_metrics(PROGRESS)["end_offset_total"] is None  # không có sources
+    bad = [{"endOffset": "không-json"}]
+    assert progress_to_metrics({**PROGRESS, "sources": bad})["end_offset_total"] is None
+
+
+def test_intraday_job_cli_has_optional_topic():
+    from pathlib import Path
+
+    src = (Path(__file__).resolve().parents[2] / "jobs/streaming/intraday_to_raw.py").read_text()
+    assert '"--topic"' in src and "topic=a.topic" in src

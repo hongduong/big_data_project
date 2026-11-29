@@ -635,3 +635,35 @@ def test_replay_module_has_no_sources_or_cache():
     top |= {n.module.split(".")[0] for n in tree.body if isinstance(n, ast.ImportFrom) and n.module}
     assert not top & {"pyarrow", "confluent_kafka", "fsspec"}
     assert "VciClient" not in src and "replay_cache" not in src
+
+
+# ------------------------------------------------------------------ tham số benchmark
+
+
+def test_publish_max_messages_and_topic():
+    clock = FakeClock()
+    prod = FakeProducer(clock=clock)
+    bars = _bars("FPT", 50)
+    res = publish_bars(bars, prod, rate=10000, run_id="rb", clock=clock, sleep=clock.sleep,
+                       topic="bench-x", max_messages=7)  # fmt: skip
+    assert (res.sent, res.delivered, res.failed) == (7, 7, 0)
+    assert {t for t, _, _ in prod.sent} == {"bench-x"}
+    assert res.last_bar_ts == bars[6].bar_ts
+    with pytest.raises(ValueError):
+        publish_bars(bars, prod, rate=100, run_id="rb", max_messages=0)
+
+
+def test_run_replay_passes_topic_and_max_messages():
+    hist = _three_months()
+    clock = FakeClock()
+    prod = FakeProducer(clock=clock)
+    res = run_replay(SYMS, start=date(2026, 10, 1), end=date(2026, 12, 31), rate=100000,
+                     history=hist, prefetch=False, producer=prod, topic="bench-y",
+                     max_messages=25)  # fmt: skip
+    assert res.sent == 25
+    assert {t for t, _, _ in prod.sent} == {"bench-y"}
+    # Mặc định vẫn là topic intraday_prices, gửi hết.
+    prod2 = FakeProducer(clock=clock)
+    res2 = run_replay(SYMS, start=date(2026, 10, 1), end=date(2026, 12, 31), rate=100000,
+                      history=_three_months(), prefetch=False, producer=prod2)  # fmt: skip
+    assert {t for t, _, _ in prod2.sent} == {INTRADAY_PRICES.name} and res2.sent > 25

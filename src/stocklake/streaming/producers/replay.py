@@ -266,14 +266,18 @@ def publish_bars(
     sleep: Callable[[float], None] = time.sleep,
     wall_ms: Callable[[], int] = lambda: time.time_ns() // 1_000_000,
     flush_timeout_s: float = 120.0,
+    max_messages: int | None = None,
 ) -> ReplayResult:
     """Gửi nến theo thứ tự với tốc độ `rate` msg/giây, flush, trả kết quả đếm chính xác.
 
-    Bản tin chưa giao xong sau flush được tính vào `failed`.
+    Bản tin chưa giao xong sau flush được tính vào `failed`. `max_messages`: dừng sau từng ấy
+    bản tin (benchmark cần đúng rate × giây bản tin); None = gửi hết.
     """
+    if max_messages is not None and max_messages < 1:
+        raise ValueError("max_messages phải >= 1")
     counter = DeliveryCounter()
     pacer = Pacer(rate, clock=clock, sleep=sleep)
-    it = iter(bars)
+    it = iter(bars) if max_messages is None else itertools.islice(bars, max_messages)
     sent = 0
     first_ts: int | None = None
     last_ts: int | None = None
@@ -787,12 +791,15 @@ def replay(
     wall_ms: Callable[[], int] = lambda: time.time_ns() // 1_000_000,
     flush_timeout_s: float = 120.0,
     prefetch: bool = True,
+    topic: str = INTRADAY_PRICES.name,
+    max_messages: int | None = None,
 ) -> ReplayResult:
     """Phát lại nến của các ngày VN trong [start, end] cho `symbols`.
 
     Đọc theo chunk tháng qua `read_month(symbols, year, month, lo_utc, hi_utc)`; chunk tháng
     đầu đọc xong trước khi nhịp gửi bắt đầu. Không có nến nào -> HistoryUnavailableError
-    (trước khi tạo producer).
+    (trước khi tạo producer). `topic` (mặc định intraday_prices) và `max_messages` dùng cho
+    benchmark: topic riêng để không lẫn với bảng thật, dừng sau đúng N bản tin.
     """
     run_id = run_id or new_run_id()
     symbols = list(symbols)
@@ -815,10 +822,12 @@ def replay(
             producer,
             rate=rate,
             run_id=run_id,
+            topic=topic,
             clock=clock,
             sleep=sleep,
             wall_ms=wall_ms,
             flush_timeout_s=flush_timeout_s,
+            max_messages=max_messages,
         )
     finally:
         stream.close()
@@ -851,6 +860,8 @@ def run_replay(
     history: Any = None,
     prefetch: bool = True,
     producer: Any = None,
+    topic: str = INTRADAY_PRICES.name,
+    max_messages: int | None = None,
 ) -> ReplayResult:
     """Điểm vào cho jobs/streaming/replay.py: chọn mã, chọn khoảng ngày rồi phát lại."""
     symbols = list(symbols) if symbols else default_symbols(settings, group)
@@ -865,5 +876,6 @@ def run_replay(
         start, end = chosen[0], chosen[-1]
     return replay(
         symbols, start, end, rate=rate, run_id=run_id, read_month=history.read_month,
-        settings=settings, prefetch=prefetch, producer=producer,
+        settings=settings, prefetch=prefetch, producer=producer, topic=topic,
+        max_messages=max_messages,
     )  # fmt: skip
