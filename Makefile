@@ -26,6 +26,9 @@ HIST_ARGS    ?=
 DQ_ARGS      ?=
 # Intraday clean (incremental by default): CLEAN_ARGS=--full or CLEAN_ARGS='--dates 2026-11-20'.
 CLEAN_ARGS   ?=
+MACRO_ARGS   ?=
+FLOW_ARGS    ?=
+PROFILE_ARGS ?=
 # Regroup existing raw/intraday_history files into one row group per month (no VCI calls).
 REGROUP_ARGS ?=
 SPARK_SUBMIT := docker exec spark-driver spark-submit
@@ -45,7 +48,8 @@ endif
 
 .PHONY: help build up down health topics smoke-kafka smoke-spark test lint docs stats clean-all \
         ingest-daily ingest-intraday-history regroup-intraday-history replay stream-intraday-once \
-        verify-replay etl-clean dq-intraday e2e-sample
+        verify-replay etl-clean etl-clean-ref dq-intraday e2e-sample \
+        ingest-macro ingest-foreign-flow ingest-profile
 
 help:
 	@echo "Targets:"
@@ -61,6 +65,9 @@ help:
 	@echo "  docs               regenerate docs/data_dictionary.md"
 	@echo "  stats              docker stats --no-stream for project containers"
 	@echo "  ingest-daily       daily bars (sample symbols, ~1 year) -> /data/raw/daily_ohlcv [INGEST_ARGS=]"
+	@echo "  ingest-macro [MACRO_ARGS=]   macro series (yfinance, FRED) from 2015 -> /data/raw/macro_daily"
+	@echo "  ingest-foreign-flow [FLOW_ARGS='--symbols A,B']   foreign flow (VNDirect, 1 req/s) -> /data/raw/foreign_flow"
+	@echo "  ingest-profile [PROFILE_ARGS=]   company profile snapshot (VNDirect, 2 requests) -> /data/raw/company_profile"
 	@echo "  ingest-intraday-history [HIST_GROUP=sample|vn30] [SYMBOLS=A,B] [HIST_ARGS=]"
 	@echo "                     1-minute history (VCI, 1 req/s, refuses trading hours) -> raw/intraday_history"
 	@echo "  regroup-intraday-history [REGROUP_ARGS=--dry-run|--symbols A,B|--years 2025]"
@@ -70,6 +77,7 @@ help:
 	@echo "  verify-replay RUN_ID=.. EXPECTED=..   distinct raw records of a replay run == sent"
 	@echo "  etl-clean [CLEAN_ARGS=--full|'--dates D ...']   raw -> clean for daily and intraday bars"
 	@echo "                     (intraday is incremental: only months whose raw input changed)"
+	@echo "  etl-clean-ref      raw -> clean for macro_daily, foreign_flow, company_profile (skips a table with no raw)"
 	@echo "  dq-intraday [DQ_ARGS=]   intraday_1m checks (day coverage, minute vs daily volume)"
 	@echo "  e2e-sample         whole sample pipeline in order; fails if any step fails"
 	@echo "  clean-all CONFIRM=yes   down + DELETE ALL VOLUMES (HDFS, Kafka, collector state)"
@@ -234,6 +242,18 @@ ingest-daily:
 	@echo "== daily OHLCV -> raw (collector)"
 	@docker exec collector python $(JOBS_DIR)/ingest/daily_ohlcv.py $(INGEST_ARGS)
 
+ingest-macro:
+	@echo "== macro series -> raw (collector)"
+	@docker exec collector python $(JOBS_DIR)/ingest/macro_daily.py $(MACRO_ARGS)
+
+ingest-foreign-flow:
+	@echo "== foreign flow -> raw (collector)"
+	@docker exec collector python $(JOBS_DIR)/ingest/foreign_flow.py $(FLOW_ARGS)
+
+ingest-profile:
+	@echo "== company profile -> raw (collector)"
+	@docker exec collector python $(JOBS_DIR)/ingest/company_profile.py $(PROFILE_ARGS)
+
 # Job exit codes: 0 ok, 1 a symbol failed, 2 blocked by the source (429/403), 3 trading hours.
 ingest-intraday-history:
 	@echo "== 1-minute history -> raw/intraday_history (collector, VCI 1 req/s)"
@@ -268,6 +288,14 @@ etl-clean:
 	@$(call spark_job,$(JOBS_DIR)/etl/daily_raw_to_clean.py)
 	@echo "== intraday raw -> clean $(CLEAN_ARGS)"
 	@$(call spark_job,$(JOBS_DIR)/etl/intraday_raw_to_clean.py $(CLEAN_ARGS))
+
+etl-clean-ref:
+	@echo "== macro raw -> clean"
+	@$(call spark_job,$(JOBS_DIR)/etl/macro_raw_to_clean.py)
+	@echo "== foreign flow raw -> clean"
+	@$(call spark_job,$(JOBS_DIR)/etl/foreign_flow_raw_to_clean.py)
+	@echo "== company profile raw -> clean"
+	@$(call spark_job,$(JOBS_DIR)/etl/company_profile_raw_to_clean.py)
 
 # The job exits 0 whenever it ran; each check's pass/fail is inside its JSON line.
 dq-intraday:
