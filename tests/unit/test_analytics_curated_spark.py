@@ -96,6 +96,11 @@ def profile(symbol, icb="8300", listed=D1):
     return {"symbol": symbol, "exchange": "HOSE", "icb_code": icb, "listed_date": listed}
 
 
+def vn(d, hour, minute):
+    """Thời điểm d hour:minute giờ VN, đổi sang UTC."""
+    return dt.datetime.combine(d, dt.time(hour, minute), tzinfo=available_at.VN_TZ).astimezone(UTC)
+
+
 def days(n, start=D1, weekdays_only=True):
     out, d = [], start
     while len(out) < n:
@@ -322,6 +327,7 @@ def test_bar_features_values_label_and_guard(spark, tmp_path):
     assert res["leakage_guard"]["violations"] == 0
     assert res["null_counts"]["foreign_net_5d"] == 27  # không có foreign_flow
     assert res["null_counts"]["macro_vol_20d"] == 27  # không có macro_daily
+    assert res["null_counts"]["sp500_ret_1d"] == 27
     assert res["null_counts"]["ret_1d"] == 1
     assert res["null_counts"]["ret_20d"] == 20
     assert res["null_counts"]["vol_20d"] == 20
@@ -422,6 +428,55 @@ def test_macro_asof_uses_available_at(spark, tmp_path):
     # t = ds[22]: quan sát 22 (available ds[23] 08:00 > ds[22] 15:30) KHÔNG được dùng
     assert r[ds[22]]["macro_vol_20d"] == pytest.approx(expected(21))
     assert r[ds[23]]["macro_vol_20d"] == pytest.approx(expected(22))
+
+
+def test_sp500_ret_asof_uses_available_at_of_both_obs(spark, tmp_path):
+    from stocklake.analytics.curated import run_symbol_daily_features
+
+    base = f"file://{tmp_path}"
+    ds = days(8, weekdays_only=False)  # ngày lịch liên tiếp, nến và phiên Mỹ cùng ngày
+    # nến có lúc t 15:00 VN để thấy available_at của S&P (<= 15:30) đẩy feature_available_at
+    write_clean(spark, "daily_ohlcv", [bar("AAA", d, 10.0, avail=vn(d, 15, 0)) for d in ds], base)
+    write_clean(spark, "company_profile", [profile("AAA")], base)
+    v = [100.0, 102.0, 99.0, 105.0, 104.0, 110.0, 107.0, 1000.0]
+    avail = [available_at.macro_yfinance(d) for d in ds]  # D+1 08:00 VN
+    avail[2] = vn(ds[3], 15, 20)  # muộn nhưng vẫn <= ds[3] 15:30
+    avail[4] = vn(ds[6], 15, 10)  # công bố lại muộn: > ds[5] 15:30
+    macro = [
+        {"series_id": "^GSPC", "obs_date": d, "value": v[j], "available_at": avail[j]}
+        for j, d in enumerate(ds)
+    ]
+    # chuỗi khác không dùng cho sp500_ret_1d
+    macro += [
+        {"series_id": "^VIX", "obs_date": d, "value": 1e6 * (j + 1), "available_at": TS0}
+        for j, d in enumerate(ds)
+    ]
+    write_clean(spark, "macro_daily", macro, base)
+    res = run_symbol_daily_features(spark, base=base, lock_fs=False, price_steps=())
+    assert res["leakage_guard"]["violations"] == 0
+    assert res["macro"]["sp500_series"] == "^GSPC"
+    assert res["null_counts"]["macro_vol_20d"] == 8  # thiếu 5 chuỗi
+    r = {x["trade_date"]: x for x in read_curated(spark, "symbol_daily_features", base).collect()}
+
+    def fa(i):
+        return r[ds[i]]["feature_available_at"].astimezone(UTC)
+
+    # ds[0]: chưa có quan sát nào; ds[1]: chỉ có quan sát ds[0] (không có quan sát trước)
+    assert r[ds[0]]["sp500_ret_1d"] is None and r[ds[1]]["sp500_ret_1d"] is None
+    assert fa(1) == vn(ds[1], 15, 0)
+    # ds[2]: phiên Mỹ ds[1] (có lúc ds[2] 08:00), KHÔNG phải phiên cùng ngày ds[2]
+    assert r[ds[2]]["sp500_ret_1d"] == pytest.approx(v[1] / v[0] - 1)
+    # ds[3]: quan sát ds[2] có lúc ds[3] 15:20 -> dùng được, feature_available_at = 15:20
+    assert r[ds[3]]["sp500_ret_1d"] == pytest.approx(v[2] / v[1] - 1)
+    assert fa(3) == vn(ds[3], 15, 20)
+    # ds[5]: quan sát ds[4] chỉ có lúc ds[6] 15:10 -> lùi về quan sát ds[3]
+    assert r[ds[5]]["sp500_ret_1d"] == pytest.approx(v[3] / v[2] - 1)
+    assert fa(5) == vn(ds[5], 15, 0)
+    # ds[6]: quan sát ds[5] (lúc ds[6] 08:00) dùng ds[4] (lúc ds[6] 15:10) -> max của 2 quan sát
+    assert r[ds[6]]["sp500_ret_1d"] == pytest.approx(v[5] / v[4] - 1)
+    assert fa(6) == vn(ds[6], 15, 10)
+    # ds[7]: phiên Mỹ ds[7] (giá trị cực lớn) chưa có lúc ds[7] 15:30
+    assert r[ds[7]]["sp500_ret_1d"] == pytest.approx(v[6] / v[5] - 1)
 
 
 def test_leakage_guard_fails_and_writes_nothing(spark, tmp_path):

@@ -47,7 +47,14 @@ def test_parse_scenarios():
 def test_scenario_features_and_split_column():
     assert spec.scenario_features("clean") == spec.FEATURES
     sd = spec.scenario_features("leak_same_day_macro")
-    assert "macro_vol_20d" not in sd and spec.MACRO_SAME_DAY in sd and len(sd) == 7
+    assert "macro_vol_20d" not in sd and spec.MACRO_SAME_DAY in sd
+    assert "sp500_ret_1d" not in sd and spec.SP500_SAME_DAY in sd
+    assert len(sd) == len(spec.FEATURES) == 8
+    # biến thể đứng đúng vị trí của feature gốc, các feature khác giữ nguyên
+    for c, v in zip(spec.FEATURES, sd, strict=True):
+        assert v == spec.SAME_DAY_VARIANTS.get(c, c)
+    for sc in ("clean", "leak_random_split", "leak_global_scaling"):
+        assert "sp500_ret_1d" in spec.scenario_features(sc)
     assert spec.split_column("leak_random_split") == "rsplit"
     assert {spec.split_column(s) for s in spec.SCENARIOS if s != "leak_random_split"} == {"split"}
 

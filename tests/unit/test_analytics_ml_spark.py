@@ -49,6 +49,7 @@ def trade_dates():
 
 def feature_rows(late_row=False):
     rng = random.Random(7)
+    rng_sp = random.Random(13)  # rng riêng: không đổi chuỗi ngẫu nhiên của các feature cũ
     rows = []
     ds = trade_dates()
     for s in SYMBOLS:
@@ -67,6 +68,7 @@ def feature_rows(late_row=False):
                     # thiếu có cấu trúc ở đầu lịch sử (~30% dòng)
                     "foreign_net_5d": rng.gauss(0.0, 1e9) if i >= 126 else None,
                     "macro_vol_20d": abs(rng.gauss(0.01, 0.003)) if i >= 10 else None,
+                    "sp500_ret_1d": rng_sp.gauss(0.0, 0.01) if i >= 1 else None,
                     "feature_available_at": available_at.daily_bar(d),  # == t 15:30: hợp lệ
                     "label_up_t5": label if i < len(ds) - 5 else None,
                 }
@@ -78,13 +80,13 @@ def feature_rows(late_row=False):
     return rows
 
 
-def macro_rows():
-    """6 chuỗi yahoo, quan sát MỖI ngày lịch (cả ngày giao dịch): phiên D có lúc D+1 08:00 VN,
+def macro_rows(series=MACRO_SERIES):
+    """Chuỗi yahoo, quan sát MỖI ngày lịch (cả ngày giao dịch): phiên D có lúc D+1 08:00 VN,
     nên as-of theo obs_date <= t dùng quan sát chưa có lúc t 15:30."""
     rng = random.Random(11)
     first, last = START - dt.timedelta(days=60), trade_dates()[-1]
     rows = []
-    for sid in MACRO_SERIES:
+    for sid in series:
         v, d = 100.0, first
         while d <= last:
             v *= math.exp(rng.gauss(0.0, 0.01))
@@ -100,9 +102,9 @@ def macro_rows():
     return rows
 
 
-def build_fixture(spark, base, late_row=False):
+def build_fixture(spark, base, late_row=False, series=MACRO_SERIES):
     _write(spark, "curated", "symbol_daily_features", feature_rows(late_row), base)
-    _write(spark, "clean", "macro_daily", macro_rows(), base)
+    _write(spark, "clean", "macro_daily", macro_rows(series), base)
 
 
 def _metrics(res):
@@ -163,6 +165,10 @@ def test_metrics_guards_and_model_details(first_run):
     assert r["leak_global_scaling"]["guard"]["violations"] == 0
     sd = r["leak_same_day_macro"]["guard"]
     assert sd["rows_using_unavailable_macro"] > 0 and sd["violations"] > 0
+    # cả 2 biến thể đều dùng phiên Mỹ ngày t (chỉ có lúc t+1 08:00 VN)
+    assert sd["rows_using_unavailable_macro_vol"] > 0
+    assert sd["rows_using_unavailable_sp500"] > 0
+    assert sd["rows_with_same_day_sp500"] > 0
     assert sd["expected_violations"] is True
     # nhãn phụ thuộc ret_5d: LR sạch tốt hơn đoán mò trên validation
     assert r["clean"]["metrics"]["logreg"]["validation"]["auc"] > 0.6
@@ -174,10 +180,13 @@ def test_metrics_guards_and_model_details(first_run):
         "volume_ratio_20d",
         "foreign_net_5d",
         "macro_vol_20d",
+        "sp500_ret_1d",
         "foreign_net_5d_missing",
     }
     assert r["clean"]["coefficients"]["ret_5d"] > 0
-    assert "macro_vol_20d_same_day" in r["leak_same_day_macro"]["coefficients"]
+    sd_coef = r["leak_same_day_macro"]["coefficients"]
+    assert "macro_vol_20d_same_day" in sd_coef and "sp500_ret_1d_same_day" in sd_coef
+    assert "macro_vol_20d" not in sd_coef and "sp500_ret_1d" not in sd_coef
     assert r["leak_global_scaling"]["stats_fitted_on"] == "train+validation+test"
     # chia ngẫu nhiên: train trải qua cả 2024-2025
     assert r["leak_random_split"]["train"]["end"] > "2024-12-31"
@@ -219,3 +228,46 @@ def test_clean_guard_failure_writes_nothing(spark, tmp_path):
     assert res["guard"]["curated"]["violations"] == 1
     assert res["results"] == {}
     assert not (tmp_path / "curated" / "ml_results").exists()
+
+
+def test_sp500_same_day_variant_values(spark):
+    from stocklake.analytics.curated.symbol_features import sp500_ret_state
+    from stocklake.analytics.ml.train import sp500_asof_obs_date
+
+    ds = [dt.date(2026, 1, 5) + dt.timedelta(days=i) for i in range(4)]
+    v = [100.0, 102.0, 99.0, 105.0]
+    macro = spark.createDataFrame(
+        [("^GSPC", d, v[j], available_at.macro_yfinance(d)) for j, d in enumerate(ds)]
+        + [("^VIX", d, 1e6, available_at.macro_yfinance(d)) for d in ds],
+        "series_id string, obs_date date, value double, available_at timestamp",
+    )
+    dates = spark.createDataFrame([(d,) for d in ds], "trade_date date")
+    out = {r["trade_date"]: r for r in sp500_asof_obs_date(sp500_ret_state(macro), dates).collect()}
+    assert out[ds[0]]["sp500_ret_1d_same_day"] is None  # chưa có quan sát trước
+    assert out[ds[0]]["sp500_avail_same_day"] is None
+    for i in (1, 2, 3):
+        # phiên Mỹ CÙNG ngày lịch t, có lúc t+1 08:00 VN > t 15:30 (rò rỉ)
+        assert out[ds[i]]["sp500_ret_1d_same_day"] == pytest.approx(v[i] / v[i - 1] - 1)
+        avail = out[ds[i]]["sp500_avail_same_day"].astimezone(dt.timezone.utc)
+        assert avail == available_at.macro_yfinance(ds[i]) > available_at.daily_bar(ds[i])
+
+
+def test_same_day_guard_catches_sp500_alone(spark, tmp_path):
+    """Chỉ có ^GSPC: biến thể độ biến động null (thiếu 5 chuỗi), bộ kiểm vẫn bắt được S&P."""
+    from stocklake.analytics.ml import run_train_model
+
+    base = f"file://{tmp_path}"
+    build_fixture(spark, base, series=("^GSPC",))
+    res = run_train_model(
+        spark, ["clean", "leak_same_day_macro"], base=base, lock_fs=False, write=False
+    )
+    assert res["ok"], res["error"]
+    assert res["guard"]["curated"]["violations"] == 0
+    g = res["guard"]["same_day"]
+    assert g["rows_with_same_day_macro"] == 0
+    assert g["rows_using_unavailable_macro_vol"] == 0
+    assert g["rows_using_unavailable_sp500"] > 0
+    assert g["rows_using_unavailable_macro"] == g["rows_using_unavailable_sp500"]
+    assert g["violations"] > 0
+    assert res["results"]["clean"]["guard"]["violations"] == 0
+    assert res["results"]["leak_same_day_macro"]["guard"]["rows_using_unavailable_sp500"] > 0

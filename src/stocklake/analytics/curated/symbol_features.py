@@ -20,11 +20,16 @@ Feature (c_k = close của nến thứ k trước t của cùng mã; null nếu 
   trạng thái của chuỗi tại quan sát mới nhất mà MỌI quan sát trong cửa sổ (21 quan sát) có
   available_at <= t 15:30 giờ VN (as-of theo available_at, không theo ngày lịch: phiên Mỹ D
   dùng được từ D+1 08:00 VN). Null nếu một trong 6 chuỗi chưa đủ 20 log-change hợp lệ.
+- sp500_ret_1d = lợi suất 1 phiên của S&P 500 (chuỗi `^GSPC`): v_i / v_{i-1} - 1 (quan sát
+  liên tiếp theo obs_date của chuỗi), lấy tại quan sát mới nhất mà cả 2 quan sát dùng để tính có
+  available_at <= t 15:30 giờ VN (as-of theo available_at như macro_vol_20d; thường là phiên Mỹ
+  đóng cửa đêm trước t). Null nếu quan sát đó không có quan sát liền trước hoặc v_{i-1} <= 0.
 - label_up_t5 = 1 nếu c_{t+5} > c_t, 0 nếu không; null nếu chưa có nến t+5. KHÔNG là feature,
   không tính vào feature_available_at.
 - feature_available_at = max available_at của mọi dòng đầu vào: các nến t-20..t (đủ cho mọi cửa
   sổ giá/khối lượng), 5 dòng khối ngoại đã dùng (khi foreign_net_5d khác null), các quan sát vĩ mô
-  đã dùng (khi macro_vol_20d khác null).
+  đã dùng (khi macro_vol_20d khác null), 2 quan sát S&P 500 đã dùng (khi sp500_ret_1d khác
+  null).
 
 Chặn rò rỉ (quyết định C): thời điểm dự đoán của (symbol, t) là t 15:30 giờ VN; job đếm bằng
 một phép gộp Spark số dòng có feature_available_at null hoặc > thời điểm dự đoán. Có dù chỉ một
@@ -72,6 +77,7 @@ log = get_logger(__name__)
 CURATED = get_schema("curated", "symbol_daily_features")
 CLEAN_TABLES = ("daily_ohlcv", "company_profile", "foreign_flow", "macro_daily")
 MACRO_SERIES = ("^TNX", "DX-Y.NYB", "BZ=F", "^GSPC", "^VIX", "VND=X")
+SP500_SERIES = "^GSPC"  # thuộc MACRO_SERIES nên đã có trong bảng vĩ mô đã lọc
 FEATURES = (
     "ret_1d",
     "ret_5d",
@@ -80,6 +86,7 @@ FEATURES = (
     "volume_ratio_20d",
     "foreign_net_5d",
     "macro_vol_20d",
+    "sp500_ret_1d",
 )
 WINDOW = 20
 FLOW_WINDOW = 5
@@ -242,6 +249,69 @@ def macro_by_date(state: DataFrame, dates: DataFrame) -> DataFrame:
     )
 
 
+def sp500_ret_state(macro: DataFrame) -> DataFrame:
+    """Lợi suất 1 phiên của S&P 500 tại mỗi quan sát: series_id, obs_date, ret1, avail2.
+
+    `macro`: series_id, obs_date, value, available_at (value khác null; chuỗi khác `^GSPC` bị
+    bỏ). ret1 = value / value của quan sát liền trước (theo obs_date) - 1, null nếu không có quan
+    sát trước hoặc giá trị đó <= 0; avail2 = max available_at của 2 quan sát mà ret1 dùng (chỉ
+    quan sát hiện tại nếu không có quan sát trước).
+    """
+    from pyspark.sql import Window
+    from pyspark.sql import functions as F
+
+    w = Window.partitionBy("series_id").orderBy("obs_date")
+    prev = F.lag("value").over(w)
+    return macro.filter(F.col("series_id") == SP500_SERIES).select(
+        "series_id",
+        "obs_date",
+        F.when(prev > 0, F.col("value") / prev - F.lit(1.0)).alias("ret1"),
+        F.greatest("available_at", F.lag("available_at").over(w)).alias("avail2"),
+    )
+
+
+def sp500_by_date(state: DataFrame, dates: DataFrame) -> DataFrame:
+    """As-of theo available_at: mỗi trade_date của `dates` -> sp500_ret_1d, sp500_avail.
+
+    Lấy dòng cuối cùng (theo avail2 rồi obs_date) của `sp500_ret_state` có avail2 <= t 15:30
+    giờ VN; sp500_avail = avail2 của dòng đó (null khi sp500_ret_1d null).
+    """
+    from pyspark.sql import Window
+    from pyspark.sql import functions as F
+
+    d = (
+        dates.select("trade_date")
+        .distinct()
+        .select(
+            F.lit(SP500_SERIES).alias("series_id"),
+            "trade_date",
+            prediction_ts_col("trade_date").alias("_t"),
+            F.lit(1).alias("_k"),
+        )
+    )
+    s = state.select(
+        "series_id",
+        F.col("avail2").alias("_t"),
+        F.lit(0).alias("_k"),
+        F.col("obs_date").alias("_o"),
+        F.struct("obs_date", "ret1", "avail2").alias("_m"),
+    )
+    # Cùng thời điểm: quan sát (_k = 0) đứng trước ngày -> available_at == t 15:30 được dùng (<=).
+    w = (
+        Window.partitionBy("series_id")
+        .orderBy("_t", "_k", "_o")
+        .rowsBetween(Window.unboundedPreceding, Window.currentRow)
+    )
+    u = d.unionByName(s, allowMissingColumns=True)
+    u = u.withColumn("_asof", F.last("_m", ignorenulls=True).over(w)).filter(F.col("_k") == 1)
+    ret = F.col("_asof.ret1")
+    return u.select(
+        "trade_date",
+        ret.alias("sp500_ret_1d"),
+        F.when(ret.isNotNull(), F.col("_asof.avail2")).alias("sp500_avail"),
+    )
+
+
 def compute_symbol_features(
     stocks: DataFrame, flows: DataFrame | None, macro: DataFrame | None
 ) -> DataFrame:
@@ -263,14 +333,22 @@ def compute_symbol_features(
             .withColumn("flow_date", F.lit(None).cast("date"))
         )
     if macro is not None:
-        per_date = macro_by_date(macro_series_state(macro), stocks.select("trade_date"))
-        df = df.join(F.broadcast(per_date), "trade_date", "left")
+        dates = stocks.select("trade_date")
+        per_date = macro_by_date(macro_series_state(macro), dates)
+        sp500 = sp500_by_date(sp500_ret_state(macro), dates)
+        df = df.join(F.broadcast(per_date), "trade_date", "left").join(
+            F.broadcast(sp500), "trade_date", "left"
+        )
     else:
-        df = df.withColumn("macro_vol_20d", F.lit(None).cast("double")).withColumn(
-            "macro_avail", F.lit(None).cast("timestamp")
+        df = (
+            df.withColumn("macro_vol_20d", F.lit(None).cast("double"))
+            .withColumn("macro_avail", F.lit(None).cast("timestamp"))
+            .withColumn("sp500_ret_1d", F.lit(None).cast("double"))
+            .withColumn("sp500_avail", F.lit(None).cast("timestamp"))
         )
     df = df.withColumn(
-        "feature_available_at", F.greatest("bar_avail", "flow_avail", "macro_avail")
+        "feature_available_at",
+        F.greatest("bar_avail", "flow_avail", "macro_avail", "sp500_avail"),
     ).withColumn(
         "flow_stale",
         F.coalesce(F.col("flow_date") < F.col("prev_trade_date"), F.lit(False)),
@@ -343,7 +421,11 @@ def _empty_result(steps: tuple[KnownPriceStep, ...]) -> dict[str, Any]:
             "dropped_symbols": [],
         },
         "foreign_flow": {"rows_used": 0, "stale_rows": 0},
-        "macro": {"series_expected": list(MACRO_SERIES), "series_found": []},
+        "macro": {
+            "series_expected": list(MACRO_SERIES),
+            "series_found": [],
+            "sp500_series": SP500_SERIES,
+        },
         "files": OUTPUT_FILES,
         "lock_waited_s": 0.0,
         "written": False,

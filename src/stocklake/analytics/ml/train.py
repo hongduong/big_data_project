@@ -5,10 +5,12 @@ Luồng một lần chạy (một `run_id`):
 1. Đọc curated symbol_daily_features, bỏ dòng label null, NaN -> null, gắn `split` theo thời gian
    (train <= 2023-12-31, validation = 2024, test >= 2025-01-01). Nếu có kịch bản
    `leak_same_day_macro`: đọc clean macro_daily dưới khoá đọc `clean.macro_daily` (persist + đếm
-   trong khoá), tính biến thể macro_vol_20d as-of theo obs_date <= t và nối theo trade_date.
+   trong khoá), tính biến thể macro_vol_20d và sp500_ret_1d as-of theo obs_date <= t và nối theo
+   trade_date.
    Bảng đã ghép được persist MỘT lần (MEMORY_AND_DISK); mọi kịch bản đọc từ bản này.
 2. Chặn rò rỉ: một phép gộp đếm dòng có feature_available_at null hoặc > t 15:30 giờ VN; với
-   kịch bản same-day thêm số dòng dùng quan sát vĩ mô chưa có (available_at > t 15:30). Kịch bản
+   kịch bản same-day thêm số dòng dùng quan sát vĩ mô (độ biến động hoặc S&P 500) chưa có
+   (available_at > t 15:30). Kịch bản
    `clean` được chọn mà có vi phạm -> `ok` false, không train, không ghi.
 3. Mỗi kịch bản chạy riêng: điền trung vị + cờ thiếu foreign_net_5d, StandardScaler, LR với siêu
    tham số cố định (`spec.HYPER_PARAMS`), baseline majority và persistence; chỉ số trên validation
@@ -34,7 +36,12 @@ from stocklake.analytics._common import (
     read_table,
     waited_s,
 )
-from stocklake.analytics.curated.symbol_features import MACRO_SERIES, macro_series_state
+from stocklake.analytics.curated.symbol_features import (
+    MACRO_SERIES,
+    SP500_SERIES,
+    macro_series_state,
+    sp500_ret_state,
+)
 from stocklake.analytics.ml.spec import (
     DEFAULT_SEED,
     EVAL_SPLITS,
@@ -50,6 +57,7 @@ from stocklake.analytics.ml.spec import (
     NULL_RULE,
     SCENARIO_DOC,
     SCENARIOS,
+    SP500_SAME_DAY,
     SPLITS,
     TEST_START,
     TRAIN_END,
@@ -74,6 +82,7 @@ log = get_logger(__name__)
 
 ML_RESULTS = get_schema("curated", "ml_results")
 MACRO_AVAIL_SAME_DAY = "macro_avail_same_day"
+SP500_AVAIL_SAME_DAY = "sp500_avail_same_day"
 RANDOM_BUCKETS = 1_000_000
 
 
@@ -125,6 +134,52 @@ def macro_asof_obs_date(state: DataFrame, dates: DataFrame) -> DataFrame:
     return u.groupBy("trade_date").agg(
         F.when(full, F.avg(F.col("_asof.std20"))).alias(MACRO_SAME_DAY),
         F.when(full, F.max(F.col("_asof.avail20"))).alias(MACRO_AVAIL_SAME_DAY),
+    )
+
+
+def sp500_asof_obs_date(state: DataFrame, dates: DataFrame) -> DataFrame:
+    """Biến thể RÒ RỈ của sp500_ret_1d: as-of theo obs_date <= t (không theo available_at).
+
+    `state`: kết quả `sp500_ret_state` của builder (series_id, obs_date, ret1, avail2). Mỗi
+    trade_date của `dates` lấy dòng có obs_date lớn nhất <= t, tức phiên Mỹ cùng ngày lịch D
+    (đóng cửa sau phiên VN ngày D, chỉ có lúc D+1 08:00 VN). Trả trade_date,
+    sp500_ret_1d_same_day và sp500_avail_same_day (max available_at THẬT của 2 quan sát đã dùng;
+    null khi lợi suất null).
+
+    Viết lại bước as-of vì `sp500_by_date` của builder cố định so trên avail2.
+    """
+    from pyspark.sql import Window
+    from pyspark.sql import functions as F
+
+    d = (
+        dates.select("trade_date")
+        .distinct()
+        .select(
+            F.lit(SP500_SERIES).alias("series_id"),
+            "trade_date",
+            F.col("trade_date").alias("_d"),
+            F.lit(1).alias("_k"),
+        )
+    )
+    s = state.select(
+        "series_id",
+        F.col("obs_date").alias("_d"),
+        F.lit(0).alias("_k"),
+        F.struct("obs_date", "ret1", "avail2").alias("_m"),
+    )
+    # Cùng ngày: quan sát (_k = 0) đứng trước ngày giao dịch -> obs_date == t được dùng (<=).
+    w = (
+        Window.partitionBy("series_id")
+        .orderBy("_d", "_k")
+        .rowsBetween(Window.unboundedPreceding, Window.currentRow)
+    )
+    u = d.unionByName(s, allowMissingColumns=True)
+    u = u.withColumn("_asof", F.last("_m", ignorenulls=True).over(w)).filter(F.col("_k") == 1)
+    ret = F.col("_asof.ret1")
+    return u.select(
+        "trade_date",
+        ret.alias(SP500_SAME_DAY),
+        F.when(ret.isNotNull(), F.col("_asof.avail2")).alias(SP500_AVAIL_SAME_DAY),
     )
 
 
@@ -199,7 +254,8 @@ def guard_counts(ds: DataFrame, same_day: bool) -> dict[str, Any]:
     - `curated`: dòng có feature_available_at null hoặc > t 15:30 VN (luật của clean,
       leak_random_split, leak_global_scaling).
     - `same_day` (khi có biến thể): availability hiệu dụng = greatest(feature_available_at,
-      macro_avail_same_day); kèm số dòng dùng quan sát vĩ mô chưa có lúc dự đoán.
+      macro_avail_same_day, sp500_avail_same_day); kèm số dòng dùng quan sát vĩ mô chưa có lúc
+      dự đoán (tổng và riêng từng biến thể).
     """
     from pyspark.sql import functions as F
 
@@ -209,11 +265,17 @@ def guard_counts(ds: DataFrame, same_day: bool) -> dict[str, Any]:
     aggs = [F.count(F.lit(1)).alias("n"), F.sum(F.when(bad, 1).otherwise(0)).alias("bad")]
     if same_day:
         ma = F.col(MACRO_AVAIL_SAME_DAY)
-        eff = F.greatest(fa, ma)
+        sa = F.col(SP500_AVAIL_SAME_DAY)
+        eff = F.greatest(fa, ma, sa)
+        ma_late = F.coalesce(ma > pred, F.lit(False))
+        sa_late = F.coalesce(sa > pred, F.lit(False))
         aggs += [
             F.sum(F.when(eff.isNull() | (eff > pred), 1).otherwise(0)).alias("bad_sd"),
-            F.sum(F.when(ma > pred, 1).otherwise(0)).alias("unavail"),
+            F.sum(F.when(ma_late | sa_late, 1).otherwise(0)).alias("unavail"),
+            F.sum(F.when(ma_late, 1).otherwise(0)).alias("unavail_macro_vol"),
+            F.sum(F.when(sa_late, 1).otherwise(0)).alias("unavail_sp500"),
             F.count(F.col(MACRO_SAME_DAY)).alias("sd_non_null"),
+            F.count(F.col(SP500_SAME_DAY)).alias("sd_sp500_non_null"),
         ]
     r = ds.agg(*aggs).collect()[0]
     rule = f"feature_available_at <= trade_date {PREDICTION_TIME_VN:%H:%M} Asia/Ho_Chi_Minh"
@@ -222,11 +284,17 @@ def guard_counts(ds: DataFrame, same_day: bool) -> dict[str, Any]:
     }
     if same_day:
         out["same_day"] = {
-            "rule": "greatest(feature_available_at, macro_avail_same_day) <= t 15:30 VN",
+            "rule": (
+                "greatest(feature_available_at, macro_avail_same_day, sp500_avail_same_day) "
+                "<= t 15:30 VN"
+            ),
             "rows_checked": int(r["n"]),
             "violations": int(r["bad_sd"] or 0),
             "rows_using_unavailable_macro": int(r["unavail"] or 0),
+            "rows_using_unavailable_macro_vol": int(r["unavail_macro_vol"] or 0),
+            "rows_using_unavailable_sp500": int(r["unavail_sp500"] or 0),
             "rows_with_same_day_macro": int(r["sd_non_null"] or 0),
+            "rows_with_same_day_sp500": int(r["sd_sp500_non_null"] or 0),
         }
     return out
 
@@ -429,8 +497,12 @@ def _same_day_macro(
     info: dict[str, Any] = {
         "source": "clean.macro_daily",
         "asof_rule": "obs_date <= trade_date (thay vì available_at <= t 15:30 VN)",
+        "variants": {"macro_vol_20d": MACRO_SAME_DAY, "sp500_ret_1d": SP500_SAME_DAY},
         "std20_helper": "stocklake.analytics.curated.symbol_features.macro_series_state",
-        "asof_helper": "stocklake.analytics.ml.train.macro_asof_obs_date (viết lại)",
+        "sp500_helper": "stocklake.analytics.curated.symbol_features.sp500_ret_state",
+        "asof_helper": (
+            "stocklake.analytics.ml.train.macro_asof_obs_date, sp500_asof_obs_date (viết lại)"
+        ),
         "series_expected": list(MACRO_SERIES),
         "series_found": [],
         "lock_waited_s": 0.0,
@@ -446,7 +518,9 @@ def _same_day_macro(
         found = macro.select("series_id").distinct().collect()
         info["series_found"] = sorted(r["series_id"] for r in found)
         info["lock_waited_s"] = waited_s(handles)
-    per_date = keep(macro_asof_obs_date(macro_series_state(macro), dates))
+    vol = macro_asof_obs_date(macro_series_state(macro), dates)
+    sp500 = sp500_asof_obs_date(sp500_ret_state(macro), dates)
+    per_date = keep(vol.join(sp500, "trade_date", "left"))
     info["dates"] = per_date.count()
     return per_date, info
 

@@ -19,10 +19,14 @@ FEATURES = (
     "volume_ratio_20d",
     "foreign_net_5d",
     "macro_vol_20d",
+    "sp500_ret_1d",
 )
 MISSING_FLAG_SOURCE = "foreign_net_5d"  # ~25% thiếu có cấu trúc (trước lịch sử khối ngoại)
 MISSING_FLAG = "foreign_net_5d_missing"
 MACRO_SAME_DAY = "macro_vol_20d_same_day"  # biến thể rò rỉ của macro_vol_20d
+SP500_SAME_DAY = "sp500_ret_1d_same_day"  # biến thể rò rỉ của sp500_ret_1d
+# Feature curated -> biến thể as-of theo obs_date <= t mà leak_same_day_macro dùng thay thế.
+SAME_DAY_VARIANTS = {"macro_vol_20d": MACRO_SAME_DAY, "sp500_ret_1d": SP500_SAME_DAY}
 
 LABEL_RULE = (
     "Dòng có label_up_t5 null (chưa có nến t+5) bị loại trước mọi bước: không dùng để train, "
@@ -80,7 +84,9 @@ SCENARIOS = ("clean", "leak_random_split", "leak_same_day_macro", "leak_global_s
 SCENARIO_DOC = {
     "clean": "chia theo thời gian; thống kê điền/chuẩn hoá trên train; feature curated",
     "leak_random_split": "chia ngẫu nhiên theo băm (symbol, trade_date, seed), cùng tỉ lệ",
-    "leak_same_day_macro": "macro_vol_20d as-of theo obs_date <= t (phiên Mỹ cùng ngày D)",
+    "leak_same_day_macro": (
+        "macro_vol_20d và sp500_ret_1d as-of theo obs_date <= t (phiên Mỹ cùng ngày D)"
+    ),
     "leak_global_scaling": "trung vị và scaler fit trên train+validation+test",
 }
 
@@ -103,7 +109,7 @@ def split_column(scenario: str) -> str:
 def scenario_features(scenario: str) -> tuple[str, ...]:
     """Cột feature (trước cột cờ thiếu) của kịch bản."""
     if scenario == "leak_same_day_macro":
-        return tuple(MACRO_SAME_DAY if c == "macro_vol_20d" else c for c in FEATURES)
+        return tuple(SAME_DAY_VARIANTS.get(c, c) for c in FEATURES)
     return FEATURES
 
 

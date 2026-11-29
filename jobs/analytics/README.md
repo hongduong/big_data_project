@@ -31,9 +31,9 @@ Chủ: Thanh.
   khớp lệnh thật; các năm cũ thấp hơn giá trị thật vì giá bị kéo xuống theo các lần điều chỉnh.
   Dùng để so sánh tương đối, không trích như số liệu giao dịch thật.
 - **Tên ngành**: `company_profile.icb_code` là mã ICB cấp 2 (supersector) của VNDirect. Tên ngành
-  lấy từ bảng tĩnh `stocklake.analytics.icb` (19 mã, danh sách ICB CHUẨN viết tay, vì tên không
-  được lưu khi tải bảng nguồn; 0500, 1300, 9500 đã thấy khớp nguồn, các mã còn lại chưa đối chiếu;
-  lấy lại tên từ nguồn tốn 1 request tới VNDirect, chưa làm). Mã lạ/null -> `Không rõ`. Job SQL
+  lấy từ bảng tĩnh `stocklake.analytics.icb` (19 mã; tên chép từ `vietnameseName` của VNDirect
+  `/v4/industry_classification`, 1 request ngày 29/11/2026, vì tên không được lưu khi tải bảng
+  nguồn). Mã lạ/null -> `Không rõ`. Job SQL
   đăng ký temp view `icb_names` rồi join, kết quả có `industry_name` cạnh `icb_code`.
 - **Khoá**: đọc clean dưới khoá đọc `clean.<bảng>` theo thứ tự daily_ohlcv, company_profile,
   foreign_flow, macro_daily, trading_calendar (như DQ). Job curated persist + đếm đầu vào trong
@@ -71,8 +71,9 @@ Cửa sổ đếm theo số nến của chính mã; c_k = close điều chỉnh 
 | volume_ratio_20d | volume_t / trung bình volume 20 nến TRƯỚC t (null nếu thiếu hoặc TB = 0) |
 | foreign_net_5d | tổng net_val 5 dòng khối ngoại gần nhất của mã có trade_date < t (khối ngoại ngày t có lúc 18:00 > 15:30) |
 | macro_vol_20d | trung bình trên 6 chuỗi yahoo (^TNX, DX-Y.NYB, BZ=F, ^GSPC, ^VIX, VND=X) của độ lệch chuẩn mẫu 20 log-change gần nhất, chỉ dùng quan sát có available_at <= t 15:30 VN (as-of theo available_at); null nếu thiếu chuỗi nào |
+| sp500_ret_1d | lợi suất 1 phiên S&P 500 (chuỗi yahoo ^GSPC): v_i / v_{i-1} - 1 của 2 quan sát liên tiếp theo obs_date, lấy tại quan sát mới nhất mà cả 2 quan sát có available_at <= t 15:30 VN (as-of theo available_at; thường là phiên Mỹ đóng cửa đêm trước t); null nếu không có quan sát trước hoặc v_{i-1} <= 0 |
 | label_up_t5 | 1 nếu c_{t+5} > c_t, 0 nếu không, null nếu chưa có nến t+5 (không phải feature) |
-| feature_available_at | max available_at của nến t-20..t, 5 dòng khối ngoại đã dùng, quan sát vĩ mô đã dùng |
+| feature_available_at | max available_at của nến t-20..t, 5 dòng khối ngoại đã dùng, quan sát vĩ mô đã dùng (21 quan sát mỗi chuỗi cho macro_vol_20d, 2 quan sát ^GSPC cho sp500_ret_1d) |
 
 **Chặn rò rỉ (C)**: thời điểm dự đoán của (symbol, t) = t 15:30 giờ VN. Một phép gộp Spark đếm
 dòng có feature_available_at null hoặc > thời điểm đó; có vi phạm -> không ghi, `ok: false`, mã 1.
@@ -82,7 +83,7 @@ share_up), leakage_guard (rule, rows_checked, violations, sample), known_price_s
 hose_listing_filter, ret_1d_abs_gt_10pct và ret_1d_abs_gt_7_5pct (số dòng có |ret_1d| > 10% /
 > 7,5%, để so tác động của cắt HOSE lên các bước nhảy giá), foreign_flow
 (rows_used, stale_rows = số dòng mà dòng khối ngoại gần nhất cũ hơn phiên trước của mã), macro
-(series_expected, series_found), files, lock_waited_s, written, path.
+(series_expected, series_found, sp500_series), files, lock_waited_s, written, path.
 
 ## market_sql.py
 
@@ -120,7 +121,7 @@ ghi). Thiếu curated symbol_daily_features / clean macro_daily (khi chọn same
 - **Luật null + chuẩn hoá (một luật, mọi nơi)**: feature null/NaN -> trung vị
   (`percentile_approx`, accuracy 10000) tính trên dòng train của kịch bản; thêm cột 0/1
   `foreign_net_5d_missing` (null TRƯỚC khi điền); cả cột null -> 0.0. `StandardScaler` (mean, std)
-  fit trên cùng tập dòng đó. 8 cột vào mô hình (7 feature + cờ).
+  fit trên cùng tập dòng đó. 9 cột vào mô hình (8 feature + cờ).
 - **Baseline** (cùng dòng validation/test): `majority` = lớp đa số của train (hoà -> 0), AUC = 0.5
   theo định nghĩa; `persistence` = 1 nếu ret_5d > 0, 0 nếu <= 0, null -> lớp đa số; điểm AUC =
   ret_5d (null -> 0).
@@ -130,13 +131,15 @@ ghi). Thiếu curated symbol_daily_features / clean macro_daily (khi chọn same
 |---|---|
 | clean | — |
 | leak_random_split | chia theo u = pmod(xxhash64(symbol, trade_date, seed), 1e6)/1e6, tỉ lệ train/validation/test bằng tỉ lệ của chia thời gian (nhãn 5 phiên chồng nhau của ngày kề nhau rò qua các tập) |
-| leak_same_day_macro | macro_vol_20d thay bằng biến thể as-of theo `obs_date <= t` (phiên Mỹ cùng ngày D, chỉ có lúc D+1 08:00 VN) tính từ clean macro_daily (khoá đọc `clean.macro_daily`); std20 dùng lại `macro_series_state` của builder, bước as-of viết lại trong `ml/train.py` (`macro_by_date` cố định so trên available_at) |
+| leak_same_day_macro | macro_vol_20d và sp500_ret_1d thay bằng biến thể as-of theo `obs_date <= t` (`macro_vol_20d_same_day`, `sp500_ret_1d_same_day`: phiên Mỹ cùng ngày D, đóng cửa sau phiên VN ngày D, chỉ có lúc D+1 08:00 VN) tính từ clean macro_daily (khoá đọc `clean.macro_daily`); std20 / lợi suất dùng lại `macro_series_state` / `sp500_ret_state` của builder, bước as-of viết lại trong `ml/train.py` (`macro_by_date` / `sp500_by_date` cố định so trên available_at) |
 | leak_global_scaling | trung vị và scaler fit trên train+validation+test |
 
 - **Chặn rò rỉ**: một phép gộp trên mọi dòng có nhãn. clean / leak_random_split /
   leak_global_scaling: số dòng `feature_available_at` null hoặc > t 15:30 (clean phải = 0, nếu
   không job thất bại). leak_same_day_macro: availability hiệu dụng = greatest(feature_available_at,
-  available_at thật của quan sát vĩ mô đã dùng) và `rows_using_unavailable_macro` (kỳ vọng > 0).
+  available_at thật của quan sát vĩ mô đã dùng cho cả 2 biến thể) và `rows_using_unavailable_macro`
+  (dòng có ít nhất một biến thể dùng quan sát chưa có; kỳ vọng > 0), tách riêng
+  `rows_using_unavailable_macro_vol` và `rows_using_unavailable_sp500`.
 - **Chỉ số** (mỗi kịch bản × {logreg, majority, persistence} × {validation, test}): Accuracy và
   F1-macro (trung bình F1 hai lớp; lớp không được dự đoán có F1 = 0) từ bảng nhầm lẫn bằng một
   phép gộp Spark; AUC bằng `BinaryClassificationEvaluator` (areaUnderROC; null nếu tập chỉ có một
