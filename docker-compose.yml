@@ -350,6 +350,8 @@ services:
       - ./src:/opt/stocklake/src:ro
       - ./dashboard:/opt/stocklake/dashboard:ro
       - ./conf/app:/opt/stocklake/conf/app:ro
+      # Benchmark result files (JSON/CSV) for the dashboard's benchmark page.
+      - ./benchmarks/results:/opt/stocklake/benchmarks/results:ro
     depends_on:
       namenode:
         condition: service_healthy
