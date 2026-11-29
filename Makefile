@@ -34,6 +34,8 @@ NEWS_ARGS    ?=
 DQT_ARGS     ?=
 CURATED_ARGS ?=
 ML_ARGS      ?=
+# Benchmarks (host orchestrators, python3 stdlib): BENCH_ARGS='--official ...'; default is a trial run.
+BENCH_ARGS   ?=
 # Regroup existing raw/intraday_history files into one row group per month (no VCI calls).
 REGROUP_ARGS ?=
 SPARK_SUBMIT := docker exec spark-driver spark-submit
@@ -55,7 +57,8 @@ endif
         ingest-daily ingest-intraday-history regroup-intraday-history replay stream-intraday-once \
         verify-replay etl-clean etl-clean-ref dq-intraday e2e-sample \
         ingest-macro ingest-foreign-flow ingest-profile \
-        rss-once stream-news-once dq dq-tables counts curated market-sql ml
+        rss-once stream-news-once dq dq-tables counts curated market-sql ml \
+        bench-storage bench-scaleout bench-streaming bench-fault bench-fault-consumer
 
 help:
 	@echo "Targets:"
@@ -93,6 +96,9 @@ help:
 	@echo "  curated [CURATED_ARGS=]   build curated market_daily and symbol_daily_features from clean"
 	@echo "  market-sql         Spark SQL analytics: market, breadth, liquidity, foreign flow (JSON)"
 	@echo "  ml [ML_ARGS=]      Logistic Regression T+5, naive baselines, leakage scenarios -> curated/ml_results"
+	@echo "  bench-storage | bench-scaleout | bench-streaming | bench-fault | bench-fault-consumer [BENCH_ARGS=]"
+	@echo "                     benchmark trial run -> benchmarks/results/ (see benchmarks/<suite>/README.md;"
+	@echo "                     bench-fault stops and restarts one DataNode and one Spark worker)"
 	@echo "  dq-intraday [DQ_ARGS=]   intraday_1m checks (day coverage, minute vs daily volume)"
 	@echo "  e2e-sample         whole sample pipeline in order; fails if any step fails"
 	@echo "  clean-all CONFIRM=yes   down + DELETE ALL VOLUMES (HDFS, Kafka, collector state)"
@@ -341,6 +347,23 @@ market-sql:
 ml:
 	@echo "== ML: logistic regression T+5, baselines, leakage scenarios"
 	@$(call spark_job,$(JOBS_DIR)/analytics/train_model.py $(ML_ARGS))
+
+# Benchmarks run on the host (they call docker / make themselves) and write benchmarks/results/.
+# Never run two at once, and stop other Spark jobs first.
+bench-storage:
+	@python3 benchmarks/storage/run.py $(BENCH_ARGS)
+
+bench-scaleout:
+	@python3 benchmarks/scaleout/run.py $(BENCH_ARGS)
+
+bench-streaming:
+	@python3 benchmarks/streaming/run.py $(BENCH_ARGS)
+
+bench-fault:
+	@python3 benchmarks/fault_tolerance/run.py $(BENCH_ARGS)
+
+bench-fault-consumer:
+	@python3 benchmarks/fault_tolerance/consumer.py $(BENCH_ARGS)
 
 counts:
 	@echo "== row counts per table"

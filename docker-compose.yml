@@ -270,7 +270,13 @@ services:
     command: ["sleep", "infinity"]
     ports:
       - "${HOST_BIND:-127.0.0.1}:${SPARK_DRIVER_UI_PORT:-4040}:4040"
-    volumes: *dev-mounts
+    # dev mounts + the benchmark job scripts (driver side only; they print JSON, the host
+    # orchestrators in benchmarks/<suite>/run.py write benchmarks/results/).
+    volumes:
+      - ./src:/opt/stocklake/src:ro
+      - ./jobs:/opt/stocklake/jobs:ro
+      - ./conf/app:/opt/stocklake/conf/app:ro
+      - ./benchmarks:/opt/stocklake/benchmarks:ro
     depends_on:
       spark-master:
         condition: service_healthy
