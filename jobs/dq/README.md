@@ -69,7 +69,8 @@ Ba thay đổi so với quy tắc 24/11/2026 (mục 4 là check đo thêm); số
    VNDirect khớp nhau ở con số thấp hơn); chưa rõ nguyên nhân phía nguồn, dữ liệu giữ nguyên ở raw
    và clean. Ngày phút > ngày ngoài 5 ngày này vẫn làm kiểm tra không đạt.
 
-4. **Đối chiếu close phút cuối ngày với close nến ngày** (chỉ đo, không ảnh hưởng kết luận).
+4. **Đối chiếu close phút cuối ngày với close nến ngày** (một check có ngưỡng từ 29/11/2026:
+   số mã có run chưa được ghi chú phải bằng 0; các metric còn lại chỉ đo).
    Mỗi (mã, ngày) có cả nến phút lẫn nến ngày: tỉ lệ = close của nến phút cuối ngày (bar_ts lớn
    nhất) / close nến ngày. Nếu hai bảng của nguồn nằm trên hai hệ số điều chỉnh giá khác nhau, tỉ
    lệ của mã đứng yên ở một giá trị khác 1 qua nhiều phiên liên tiếp. Ngày *lệch* = |tỉ lệ − 1| >
@@ -83,8 +84,10 @@ Ba thay đổi so với quy tắc 24/11/2026 (mục 4 là check đo thêm); số
    `intraday_close_days_compared`, `intraday_close_days_off`,
    `intraday_close_symbols_fixed_ratio_run` (số mã có >= 1 run >= 5 phiên),
    `intraday_close_symbols_fixed_ratio_run_10`, `..._run_20`, `..._run_60` (cùng số mã ở các mức
-   dài hơn, để đề xuất ngưỡng từ dữ liệu) và `intraday_close_symbols_fixed_ratio_run_unexplained`
-   (số mã có >= 1 run không khớp mục nào của `known_price_basis_diffs`, xem mục ghi chú). JSON
+   dài hơn). CÓ NGƯỠNG, tính vào kết luận: `intraday_close_symbols_fixed_ratio_run_unexplained`
+   (số mã có >= 1 run không khớp mục nào của `known_price_basis_diffs`, xem mục ghi chú) phải
+   <= `DEFAULT_MAX_UNEXPLAINED_RUN_SYMBOLS` = 0 (`thresholds.max_close_unexplained_run_symbols`;
+   như mọi ngưỡng DQ khác, giá trị là hằng số trong code, chưa có file cấu hình ngưỡng). JSON
    kèm `close_ratio_runs` (symbol, start, end, sessions, ratio = median làm tròn 4 chữ số, label,
    note; label/note null nếu không khớp mục đã biết; xếp theo số phiên giảm dần, tối đa 200) và
    `close_ratio_runs_total` (tổng số run >= 5 phiên).
@@ -163,6 +166,7 @@ Giá trị mặc định là hằng số đầu `stocklake/dq/checks/intraday_co
 | `intraday_volume_match_ratio` | tỉ lệ ngày so sánh được KHỚP (\|rel_diff\| <= 1% hoặc lệch < 1.000 cổ phiếu) | >= 0.99 |
 | `intraday_volume_days_minute_gt_daily` | số ngày volume phút > volume ngày, đã bỏ ngày đánh dấu `exclude_from` | = 0 (kiểm cứng) |
 | `intraday_volume_abs_diff_p95` | p95 của độ lệch hiệu dụng (0 nếu lệch < 1.000 cổ phiếu, ngược lại \|rel_diff\|) | <= 0.01 |
+| `intraday_close_symbols_fixed_ratio_run_unexplained` | số mã có run tỉ lệ close phút/ngày đứng yên từ 5 phiên mà chưa ghi ở `known_price_basis_diffs` | = 0 |
 | `intraday_days_outside_calendar` | số (mã, ngày) có nến nhưng không có trong lịch | = 0 |
 | `intraday_days_missing`, `intraday_thin_days`, `intraday_low_bar_days`, `intraday_low_bar_day_share`, `intraday_days_daily_volume_after_last_bar`, `intraday_volume_days_no_daily`, `intraday_volume_abs_diff_p95_raw`, `intraday_close_days_compared`, `intraday_close_days_off`, `intraday_close_symbols_fixed_ratio_run[_10|_20|_60|_unexplained]` | chỉ đo | luôn đạt |
 
@@ -179,10 +183,11 @@ Dữ liệu, không phải code; thiếu file thì chạy không có ghi chú. K
   dữ liệu (rà clean/intraday_1m), CHƯA đối chiếu nguồn niêm yết. Hai giai đoạn của cùng mã không
   được chồng nhau (nạp file sẽ báo lỗi).
 - `known_source_gaps` (từ 28/11/2026): các (mã, ngày) mà nguồn VCI không có nến phút dù nến ngày
-  có từ 100 cổ phiếu — khoảng trống đã biết của nguồn, không phải lỗi pipeline. Hiện có 95 (mã,
-  ngày) của 10 mã (BTT, CLW, COM, DTT, HAS, LGC, PJT, SBV, SC5, SPM). Kiểm 28/11/2026: gọi lại VCI cho đúng 66
+  có từ 100 cổ phiếu — khoảng trống đã biết của nguồn, không phải lỗi pipeline. Hiện có 178 (mã,
+  ngày) của 25 mã (danh sách trong file). Kiểm 28/11/2026: gọi lại VCI cho đúng 66
   cặp của 7 mã đầu, nguồn không trả nến nào; 7 ngày đối chứng của cùng các mã thì trả đúng. Kiểm
-  29/11/2026: 11 ngày của PJT, 10 ngày của SPM và 8 ngày của HAS cũng không có nến ở nguồn; 3 ngày đối chứng của mỗi mã thì trả đúng. Các cặp này bị
+  29/11/2026: 11 ngày của PJT, 10 ngày của SPM và 8 ngày của HAS cũng không có nến ở nguồn; 3 ngày đối chứng của mỗi mã thì trả đúng. Cùng ngày, rà mọi mã có độ đủ dưới 99%
+  (15 mã, 83 cặp, 98 request gồm 15 ngày đối chứng): nguồn cũng không có nến ở cả 83 cặp. Các cặp này bị
   loại khỏi bộ số kết luận của phần đầy đủ ngày giống giai đoạn đã biết (vẫn `basis:
   excluding_known_periods`; bộ toàn bộ dữ liệu vẫn ở `__all_data` / `reference_all_data`), và
   khỏi `legacy_rules`. Raw và clean giữ nguyên.
@@ -200,8 +205,9 @@ Dữ liệu, không phải code; thiếu file thì chạy không có ghi chú. K
   `label`, `note`. Hai mục của cùng mã không được chồng nhau, section có thể vắng. Run của check
   close (mục 4) được gắn `label`/`note` của mục khi cùng mã, run nằm trong [`start`, `end`] và
   |tỉ lệ run / `ratio` − 1| <= 0,2%; mã có run không khớp mục nào được đếm ở
-  `intraday_close_symbols_fixed_ratio_run_unexplained`. Mục này chỉ giải thích, KHÔNG loại gì khỏi
-  kết luận nào. Hiện có VBB, VFG, VNL, SFI (đến hết 06/11/2026: nến ngày chưa áp sự kiện không
+  `intraday_close_symbols_fixed_ratio_run_unexplained` (check có ngưỡng = 0). Ghi một mục vào đây
+  là cách duy nhất để một run đã kiểm chứng không làm DQ không đạt; mục này không loại gì khỏi
+  các check khác. Hiện có VBB, VFG, VNL, SFI (đến hết 06/11/2026: nến ngày chưa áp sự kiện không
   hưởng quyền 09/11/2026); xoá mục khi nguồn sửa nến ngày.
 
 Trong JSON của job:

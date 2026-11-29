@@ -129,10 +129,12 @@ def _thresholds() -> dict[str, float]:
         "min_volume_match_ratio": vol.DEFAULT_MIN_MATCH_RATIO,
         "max_volume_abs_diff_p95": vol.DEFAULT_TOLERANCE,
         "max_days_minute_gt_daily": vol.DEFAULT_MAX_DAYS_MINUTE_GT_DAILY,
-        # chỉ đo (giá đóng cửa phút cuối ngày / ngày): ngày lệch, cùng chuỗi, độ dài chuỗi tối thiểu
+        # giá đóng cửa phút cuối ngày / ngày: ngày lệch, cùng chuỗi, độ dài chuỗi tối thiểu; ngưỡng
+        # duy nhất là số mã có chuỗi chưa được ghi chú (các metric intraday_close_* khác chỉ đo)
         "close_off_tolerance": close_chk.OFF_TOLERANCE,
         "close_run_tolerance": close_chk.RUN_TOLERANCE,
         "close_min_run_sessions": close_chk.MIN_RUN_SESSIONS,
+        "max_close_unexplained_run_symbols": close_chk.DEFAULT_MAX_UNEXPLAINED_RUN_SYMBOLS,
     }
 
 

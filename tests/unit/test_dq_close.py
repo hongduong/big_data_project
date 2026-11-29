@@ -130,7 +130,20 @@ def test_summarize_close_metrics():
         "intraday_close_symbols_fixed_ratio_run_60": 0.0,
         "intraday_close_symbols_fixed_ratio_run_unexplained": 2.0,
     }
+    un = res.pop("intraday_close_symbols_fixed_ratio_run_unexplained")
+    assert un.threshold == 0.0 and un.passed is False and un.run_id == "rid"  # có ngưỡng: 2 > 0
     assert all(r.threshold is None and r.passed and r.run_id == "rid" for r in res.values())
+    assert un.table_name == "intraday_1m"
+    # mọi run đều có ghi chú, hoặc nới ngưỡng: đạt
+    ok = {r.check_name: r for r in ic.summarize_close({"OK": by["OK"]}, notes_with(VBB), "rid")}
+    assert (
+        ok["intraday_close_symbols_fixed_ratio_run_unexplained"].metric_value == 0.0
+        and ok["intraday_close_symbols_fixed_ratio_run_unexplained"].passed is True
+    )
+    loose = ic.summarize_close(by, notes_with(VBB), "rid", max_unexplained_symbols=2)
+    assert {r.check_name: r for r in loose}[
+        "intraday_close_symbols_fixed_ratio_run_unexplained"
+    ].passed is True
     assert all(r.table_name == "intraday_1m" for r in res.values())
 
 

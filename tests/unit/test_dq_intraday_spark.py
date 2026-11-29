@@ -1069,11 +1069,12 @@ def test_close_pairs_last_bar_inner_join_and_runs(spark):
     assert res["intraday_close_days_off"].metric_value == 5.0
     assert res["intraday_close_symbols_fixed_ratio_run"].metric_value == 1.0
     assert res["intraday_close_symbols_fixed_ratio_run_10"].metric_value == 0.0
-    assert res["intraday_close_symbols_fixed_ratio_run_unexplained"].metric_value == 0.0
+    un = res.pop("intraday_close_symbols_fixed_ratio_run_unexplained")
+    assert un.metric_value == 0.0 and un.threshold == 0.0 and un.passed
     assert all(r.threshold is None and r.passed for r in res.values())
 
 
-def test_runner_reports_close_ratio_runs_measure_only(spark, monkeypatch):
+def test_runner_reports_close_ratio_runs_and_threshold(spark, monkeypatch):
     from stocklake.dq.notes import DqNotes, KnownPriceBasisDiff
 
     # A: nến phút 96, nến ngày 100 ở cả 5 ngày (tỉ lệ 0,96); P: tỉ lệ 1
@@ -1088,11 +1089,13 @@ def test_runner_reports_close_ratio_runs_measure_only(spark, monkeypatch):
         "intraday_close_symbols_fixed_ratio_run_10",
         "intraday_close_symbols_fixed_ratio_run_20",
         "intraday_close_symbols_fixed_ratio_run_60",
-        "intraday_close_symbols_fixed_ratio_run_unexplained",
     ):
         c = checks[name]
         assert c["threshold"] is None and c["passed"] is True and c["basis"] == "all_data"
         assert c["group"] == "cross_source"
+    un = checks["intraday_close_symbols_fixed_ratio_run_unexplained"]
+    assert un["threshold"] == 0.0 and un["passed"] is True and un["group"] == "cross_source"
+    assert rep["thresholds"]["max_close_unexplained_run_symbols"] == 0
     assert checks["intraday_close_symbols_fixed_ratio_run"]["metric"] == 1.0
     assert checks["intraday_close_symbols_fixed_ratio_run_10"]["metric"] == 0.0
     assert checks["intraday_close_symbols_fixed_ratio_run_unexplained"]["metric"] == 0.0
@@ -1102,11 +1105,16 @@ def test_runner_reports_close_ratio_runs_measure_only(spark, monkeypatch):
     assert rep["close_ratio_runs_total"] == 1
     assert rep["notes"]["known_price_basis_diffs"][0]["ratio"] == 0.96
 
-    # không có mục đã biết: vẫn đo, không giải thích, kết luận tổng không đổi
+    # không có mục đã biết: run chưa được ghi chú -> check có ngưỡng không đạt -> kết luận không đạt
     base = _run_runner(spark, monkeypatch, DqNotes())
     rep2 = _run_runner(spark, monkeypatch, DqNotes(), closes={"A": (96.0, 100.0)})
     c2 = {c["check_name"]: c for c in rep2["results"]}
     assert c2["intraday_close_symbols_fixed_ratio_run_unexplained"]["metric"] == 1.0
     assert rep2["close_ratio_runs"][0]["label"] is None
-    assert rep2["passed"] == base["passed"]
+    assert c2["intraday_close_symbols_fixed_ratio_run_unexplained"]["passed"] is False
+    assert rep2["passed"] is False
+    base_un = {c["check_name"]: c for c in base["results"]}[
+        "intraday_close_symbols_fixed_ratio_run_unexplained"
+    ]
+    assert base_un["metric"] == 0.0 and base_un["passed"] is True
     assert base["close_ratio_runs"] == [] and base["close_ratio_runs_total"] == 0

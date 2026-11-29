@@ -48,6 +48,8 @@ MIN_RUN_SESSIONS = 5  # run ngắn hơn không báo cáo
 RUN_LENGTH_LEVELS = (10, 20, 60)  # thêm các mức số mã có run >= n phiên (để đề xuất ngưỡng)
 MAX_RUNS_IN_REPORT = 200  # số run tối đa trong JSON
 MATCH_RATIO_TOLERANCE = 0.002  # run khớp mục known_price_basis_diffs: |tỉ lệ run / tỉ lệ mục - 1|
+# Ngưỡng (duyệt 29/11/2026): số mã có run >= MIN_RUN_SESSIONS chưa được ghi chú phải <= giá trị này
+DEFAULT_MAX_UNEXPLAINED_RUN_SYMBOLS = 0
 
 DAYS_COMPARED = "intraday_close_days_compared"
 DAYS_OFF = "intraday_close_days_off"
@@ -234,15 +236,18 @@ def summarize_close(
     run_id: str = "adhoc",
     run_ts: datetime | None = None,
     runs: Sequence[CloseRun] | None = None,
+    max_unexplained_symbols: int = DEFAULT_MAX_UNEXPLAINED_RUN_SYMBOLS,
 ) -> list[CheckResult]:
-    """Các metric chỉ đo (threshold None, luôn đạt; table_name = intraday_1m):
+    """Các metric của phép so giá đóng cửa (table_name = intraday_1m). Chỉ đo (threshold None,
+    luôn đạt) trừ `intraday_close_symbols_fixed_ratio_run_unexplained`, có ngưỡng và tính vào
+    kết luận: đạt khi <= `max_unexplained_symbols` (mặc định 0):
 
     - intraday_close_days_compared: số (mã, ngày) có cả hai close hợp lệ;
     - intraday_close_days_off: số ngày |tỉ lệ - 1| > OFF_TOLERANCE;
     - intraday_close_symbols_fixed_ratio_run: số mã có >= 1 run >= MIN_RUN_SESSIONS phiên, kèm
       `..._run_10`, `..._run_20`, `..._run_60` cho các mức dài hơn;
     - intraday_close_symbols_fixed_ratio_run_unexplained: số mã có >= 1 run (>= MIN_RUN_SESSIONS)
-      không khớp mục nào của known_price_basis_diffs (không loại gì khỏi kết luận nào).
+      không khớp mục nào của known_price_basis_diffs; CÓ NGƯỠNG, tính vào kết luận.
 
     `runs` đã tính sẵn (`find_runs` với mặc định) thì khỏi tính lại.
     """
@@ -257,5 +262,15 @@ def summarize_close(
     for n in (MIN_RUN_SESSIONS, *RUN_LENGTH_LEVELS):
         out.append(res(symbols_run_name(n), len({r.symbol for r in found if r.sessions >= n})))
     unexplained = {r.symbol for r in found if match_known(notes, r) is None}
-    out.append(res(SYMBOLS_RUN_UNEXPLAINED, len(unexplained)))
+    out.append(
+        CheckResult(
+            run_id,
+            TABLE_NAME,
+            SYMBOLS_RUN_UNEXPLAINED,
+            float(len(unexplained)),
+            float(max_unexplained_symbols),
+            len(unexplained) <= max_unexplained_symbols,
+            ts,
+        )
+    )
     return out
