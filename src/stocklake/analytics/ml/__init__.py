@@ -1,18 +1,26 @@
-"""Logistic Regression T+5, baseline và leakage test."""
+"""Logistic Regression T+5, baseline ngây thơ và leakage test. pyspark chỉ import trong hàm."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from stocklake.analytics.ml.spec import (
+    DEFAULT_SEED,
+    FEATURES,
+    HYPER_PARAMS,
+    MODELS,
+    SCENARIOS,
+    confusion_metrics,
+    parse_scenarios,
+)
+from stocklake.analytics.ml.train import MissingCuratedTable, run_train_model
 
-if TYPE_CHECKING:
-    from pyspark.sql import DataFrame, SparkSession
-
-
-def train_baseline(spark: SparkSession, features: DataFrame) -> DataFrame:
-    """Huấn luyện kịch bản sạch (chia theo thời gian) và baseline ngây thơ; trả ml_results."""
-    raise NotImplementedError("Lát 3")
-
-
-def run_leakage_scenarios(spark: SparkSession, features: DataFrame) -> DataFrame:
-    """Chạy riêng 3 kịch bản rò rỉ; trả ml_results."""
-    raise NotImplementedError("Lát 3")
+__all__ = [
+    "DEFAULT_SEED",
+    "FEATURES",
+    "HYPER_PARAMS",
+    "MODELS",
+    "SCENARIOS",
+    "MissingCuratedTable",
+    "confusion_metrics",
+    "parse_scenarios",
+    "run_train_model",
+]
