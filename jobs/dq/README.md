@@ -9,6 +9,11 @@ Chủ: Hồng Dương.
 - `intraday_dq.py`: kiểm tra nến phút trên bảng clean — đầy đủ theo ngày giao dịch
   (lịch = VNINDEX trong clean daily) và đối chiếu tổng volume phút với volume ngày.
   Ghi `curated/dq_report` (trừ khi `--no-write`), in một dòng JSON.
+- `tables_dq.py` (`make dq-tables`): 5 nhóm check trên các bảng batch, hiện CHỈ ĐO — xem mục
+  "DQ các bảng batch" bên dưới.
+- `table_counts.py` (`make counts`): một dòng JSON với số dòng, ngày đầu/cuối và số mã/chuỗi phân
+  biệt của mọi bảng raw/clean/curated trong contract đang có trên HDFS (bảng chưa có nằm ở
+  `missing`, bảng đọc lỗi ở `errors`; job không dừng vì một bảng).
 
 ## Khoá đọc: DQ và job clean chạy cùng lúc được
 
@@ -272,3 +277,93 @@ giai đoạn): gắn chỉ số giai đoạn bằng join broadcast với DataFra
 vị bằng `percentile_approx`), và đọc nến phút đúng MỘT lần, lọc `symbol IN (...)` các mã có giai
 đoạn. Loại trừ giai đoạn / khoảng trống nguồn cũng bằng anti-join broadcast, không dựng biểu thức
 OR theo từng mục.
+
+## DQ các bảng batch (`tables_dq.py`, từ 29/11/2026)
+
+Chạy: `spark-submit jobs/dq/tables_dq.py [--tables daily_ohlcv,foreign_flow] [--symbols FPT VNM]
+[--no-write]` (hoặc `make dq-tables DQT_ARGS=...`). Bảng: `daily_ohlcv`, `foreign_flow`,
+`macro_daily`, `company_profile`, `trading_calendar` (clean) và `raw_daily_ohlcv`; mặc định tất cả.
+`--symbols` lọc daily/foreign_flow/company_profile/raw (VNINDEX vẫn được đọc để làm lịch dự phòng).
+In một dòng JSON, nối kết quả vào `curated/dq_report` (trừ khi `--no-write`). Code:
+`stocklake/dq/tables.py` (runner) và `stocklake/dq/checks/{tables_completeness, tables_uniqueness,
+tables_validity, price_jump, cross_source}.py`.
+
+**Mọi check hiện CHỈ ĐO**: `threshold` null, `passed` true, `basis` = `all_data`, kết luận luôn
+đạt. Ngưỡng đề xuất nằm trong hằng số đầu mỗi module và trong JSON `suggested_thresholds`
+(`applied: false`); chỉ bật sau khi duyệt số đo.
+
+- **Khoá**: khoá đọc `clean.<bảng>` của mọi bảng clean cần đọc, theo thứ tự `daily_ohlcv`,
+  `company_profile`, `foreign_flow`, `macro_daily`, `trading_calendar` (daily trước, khớp DQ nến
+  phút). Raw không có khoá. Ghi `dq_report` ngoài khoá.
+- **Lịch giao dịch**: `clean.trading_calendar` (`is_trading_day`); nếu bảng chưa có hoặc không có
+  ngày giao dịch thì dùng các ngày có VNINDEX trong clean daily. JSON `calendar.source` ghi rõ nguồn
+  đã dùng; bảng chọn mà không đọc được nằm ở `tables_missing` và không có check.
+- **Số lượt quét**: mỗi bảng đọc từ HDFS một lần. daily_ohlcv, foreign_flow, raw daily_ohlcv được
+  cache rồi tính các phép gộp trên bản cache (daily: 1 groupBy theo mã cho đầy đủ + hợp lệ, 1
+  groupBy trùng khoá, 1 cửa sổ cho bước giá, 1 lọc VNINDEX, 1 đối chiếu khoá với foreign_flow);
+  macro_daily, company_profile, trading_calendar nhỏ nên thu về driver một lần.
+
+### Nhóm và tên check
+
+| Nhóm | check_name (table_name) |
+|---|---|
+| completeness | `daily_ohlcv_session_coverage_ratio`, `_sessions_expected`, `_sessions_missing`, `_symbol_coverage_ratio_min`, `_symbols_coverage_lt_99pct`, `_symbols_coverage_lt_95pct`, `_symbols_total`, `_symbols_from_2015`, `_symbols_first_bar_after_listed_gt_10d`; cùng bộ phủ phiên cho `foreign_flow_*` (cửa sổ từ max(2018-08-30, phiên đầu)) cùng `foreign_flow_days_in_daily_not_in_flow`, `foreign_flow_days_in_flow_not_in_daily`; `macro_daily_series_total`, `_series_missing_expected`, `_max_gap_days_max`, `_weekdays_missing_total`, `_staleness_days_max`; `company_profile_rows`, `company_profile_null_rate_{exchange,company_name,icb_code,listed_date}`, `company_profile_symbols_in_daily_not_in_profile`, `_symbols_in_profile_not_in_daily`; `trading_calendar_days`, `_trading_days`, `_last_trading_day_lag_days`, `_vnindex_days_not_trading`, `_trading_days_without_vnindex` |
+| uniqueness | `<bảng>_duplicate_key_groups` cho 5 bảng clean (khoá chính của contract) và `raw_daily_ohlcv_duplicate_key_groups` (symbol, trade_date, source) |
+| validity | `daily_ohlcv_{null_ohlc, low_gt_min_open_close, high_lt_max_open_close, high_lt_low, non_positive_price, negative_volume, null_volume, non_trading_day_rows, weekend_rows}`; `foreign_flow_{negative_volume, negative_value, net_vol_mismatch, net_val_mismatch, room_left_negative, null_values, non_trading_day_rows, weekend_rows}`; `macro_daily_{null_values, non_finite_values, non_positive_values, future_dates}`; `company_profile_listed_date_in_future`, `company_profile_empty_names` |
+| price_jump | `daily_price_returns_compared`, `daily_price_jumps_gt_{7_5,10,20}pct`, `daily_price_symbols_jump_gt_10pct`, `daily_price_vnindex_jumps_gt_5pct`, `daily_price_jumps_gt_10pct_unexplained`, `daily_price_known_steps_found` |
+| cross_source (`raw.daily_ohlcv`) | `cross_source_symbols_compared`, `_pairs_compared`, `_days_only_vci`, `_days_only_vndirect`, `_close_rel_diff_share_le_0_1pct`, `_close_rel_diff_share_le_1pct`, `_close_rel_diff_p50/p95/max`, `_return_diff_share_le_0_1pp`, `_return_diff_p95`, `_return_diff_gt_1pp_days`, `_volume_exact_share`, `_volume_within_1pct_share`, `_volume_rel_diff_p95`, `_symbols_constant_ratio_run` |
+
+Định nghĩa chính:
+- **Phủ phiên**: mỗi mã kỳ vọng có dòng ở mọi ngày giao dịch của lịch trong [phiên đầu, phiên cuối]
+  của chính mã đó; tỉ lệ = số (mã, ngày giao dịch) có dòng / số kỳ vọng. JSON có 20 mã tệ nhất.
+  `symbols_first_bar_after_listed_gt_10d`: mã có `listed_date` >= 2015 mà phiên đầu muộn hơn quá
+  10 ngày lịch. Đối chiếu khoá daily ↔ foreign_flow trong [2018-08-30, min(ngày cuối hai bảng)],
+  bỏ VNINDEX.
+- **macro_daily**: khoảng trống = ngày lịch lớn nhất giữa hai quan sát liên tiếp; ngày thường thiếu
+  = số ngày T2–T6 trong [đầu, cuối] không có quan sát (gồm cả ngày lễ Mỹ — bình thường); độ trễ =
+  ngày mới nhất của mọi chuỗi − ngày cuối của chuỗi.
+- **Bước giá**: r = close / close phiên trước của cùng mã − 1 (phiên đầu của mỗi mã không có r).
+  Đếm cổ phiếu (bỏ VNINDEX) với |r| > 7,5% / 10% / 20%; VNINDEX riêng với |r| > 5%. JSON:
+  `top_jumps` (50 bước lớn nhất, kèm `gap_days` từ phiên trước), `unexplained_gt_10pct_list`,
+  `vnindex_jumps`, `known_price_steps`.
+- **Quy tắc ghi chú đã biết**: với mỗi mục `known_price_basis_diffs` (conf/app/dq_notes.yaml),
+  phiên đầu tiên SAU `end` của mã đó được gắn `label`/`note` của mục BẤT KỂ độ lớn và liệt kê ở
+  `known_price_steps` cùng r quan sát, bước kỳ vọng = `ratio − 1` (ratio < 1: nến ngày chưa áp sự
+  kiện nên giảm giả khoảng 1 − ratio) và `within_tolerance` (cách bước kỳ vọng <= 0,5 điểm %). Bốn
+  mục hiện có (VBB, VFG, VNL, SFI, end 06/11/2026) chỉ giảm 2,5–4% nên không vượt 7,5% nhưng vẫn
+  hiện ở đây. `daily_price_jumps_gt_10pct_unexplained` = bước > 10% không được gắn ghi chú.
+- **VCI ↔ VNDirect**: chỉ các mã có ở cả hai nguồn trong raw, từ 2015; giá đổi sang đồng theo
+  `price_unit` (`kvnd` × 1000); nhiều dòng một (mã, ngày, nguồn) thì lấy `ingest_ts` lớn nhất. Lệch
+  close = |vci / vnd − 1|; lệch lợi suất = |r_vci − r_vnd| giữa hai cặp liên tiếp (> 1 điểm % =
+  ngày hai nguồn điều chỉnh khác nhau, JSON `top_return_diffs` 30 ngày); volume lệch = |a − b| /
+  max(a, b); ngày chỉ có ở một nguồn đếm trong cửa sổ chung của mã. Lệch hằng: chuỗi >= 20 phiên
+  liên tiếp có tỉ lệ vci/vnd lệch > 0,1% và đứng yên trong ±0,1% (dùng lại
+  `intraday_close.find_runs`); JSON `per_symbol` và `constant_ratio_runs`.
+
+### Ngưỡng đề xuất (đề xuất, chưa áp dụng)
+
+| check_name | Đề xuất | Lý do |
+|---|---|---|
+| `daily_ohlcv_session_coverage_ratio` | >= 0.99 | VCI vẫn có dòng cho phần lớn phiên ngừng giao dịch |
+| `daily_ohlcv_symbols_coverage_lt_95pct` | <= 5 | vài mã đình chỉ dài có thể < 95% thật |
+| `foreign_flow_session_coverage_ratio` | >= 0.99 | như nến ngày |
+| `macro_daily_max_gap_days_max` | <= 5 | lễ Mỹ dài nhất + cuối tuần = 4 ngày lịch |
+| `macro_daily_staleness_days_max` | <= 10 | FRED trễ khoảng 1 tuần |
+| `company_profile_null_rate_listed_date` | <= 0 | đã đo: mọi mã có listed_date |
+| `company_profile_null_rate_icb_code` | <= 0.01 | đã đo 2/412 ≈ 0,5% |
+| `company_profile_symbols_in_daily_not_in_profile` | <= 0 | mọi mã có giá phải có hồ sơ |
+| `trading_calendar_last_trading_day_lag_days` | = 0 | lịch suy ra từ VNINDEX cùng lượt clean |
+| `*_duplicate_key_groups` (6 bảng) | = 0 | khoá chính phải duy nhất |
+| ràng buộc OHLC, giá > 0, OHLC null, ngày ngoài lịch/cuối tuần của daily; volume âm, net_vol sai của foreign_flow; macro <= 0, ngày tương lai; listed_date tương lai | = 0 | bất biến của dữ liệu đúng |
+| `daily_price_jumps_gt_10pct_unexplained` | = 0 | biên độ ±7% trên giá đã điều chỉnh: bước > 10% phải được ghi chú |
+| `cross_source_close_rel_diff_p95` | <= 0.01 | lệch hằng 0,4–1% ở lịch sử cũ là đã biết |
+| `cross_source_return_diff_share_le_0_1pp` | >= 0.99 | cùng sự kiện thì lợi suất trùng |
+| `cross_source_volume_within_1pct_share` | >= 0.95 | chưa đo, đặt tạm |
+
+### JSON
+
+Cấp cao nhất: `run_id`, `verdict_rule`, `passed`, `measure_only`, `tables`, `symbols`, `run_date`,
+`tables_missing`, `calendar` (`source`, `trading_days`, `first`, `last`), `suggested_thresholds`,
+`results` (mỗi check: `check_name`, `group`, `table_name`, `metric`, `threshold`, `passed`,
+`basis`), `completeness`, `uniqueness`, `validity`, `price_jump`, `cross_source`,
+`known_price_basis_diffs`, `lock_waited_s`, `rows_written`.
