@@ -153,4 +153,4 @@ def test_range_filter_and_blocked():
 
 def test_capabilities():
     c, _ = client()
-    assert c.capabilities == frozenset({"daily_bars"})
+    assert c.capabilities == frozenset({"daily_bars", "list_symbols"})

@@ -68,6 +68,33 @@ class SymbolInfo:
     source: str
 
 
+@dataclass(frozen=True)
+class ForeignFlow:
+    """Giao dịch khối ngoại một ngày của một mã (hoặc chỉ số); khớp raw.foreign_flow (trừ
+    metadata). Khối lượng: cổ phiếu; giá trị: đồng."""
+
+    symbol: str
+    trade_date: date  # ngày theo giờ VN
+    buy_vol: int
+    sell_vol: int
+    net_vol: int
+    buy_val: float
+    sell_val: float
+    net_val: float
+    room_left: float | None  # room còn lại của khối ngoại; None nếu nguồn không có
+    source: str
+
+
+@dataclass(frozen=True)
+class MacroObs:
+    """Một quan sát của chuỗi vĩ mô hằng ngày; khớp raw.macro_daily (trừ metadata)."""
+
+    series_id: str
+    obs_date: date  # ngày phiên theo lịch của thị trường phát hành chuỗi
+    value: float | None  # None khi nguồn có ngày nhưng không có giá trị
+    source: str
+
+
 class SourceClient(ABC):  # noqa: B024 - không có abstract method cố ý
     """Client nguồn. Lớp con ghi đè những khả năng nó có; phần còn lại báo lỗi."""
 
