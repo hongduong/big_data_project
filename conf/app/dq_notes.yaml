@@ -435,6 +435,103 @@ known_source_gaps:
     note: >-
       Nguồn VCI không có nến phút cho 8 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
       (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  # Gọi lại VCI ngày 29/11/2026 cho mọi (mã, ngày) thiếu nến của 15 mã có độ đủ dưới 99%
+  # (83 cặp): nguồn không trả nến phút nào; 15 ngày đối chứng (mỗi mã một ngày) trả đúng số nến
+  # và khối lượng đang lưu.
+  - symbol: CMV
+    dates: [2023-10-02, 2023-10-04, 2023-10-12, 2023-11-02, 2023-11-17]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 5 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: CVT
+    dates: [2023-09-13, 2023-11-15, 2023-12-04, 2023-12-05, 2023-12-21]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 5 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: DTL
+    dates: [2023-09-15, 2023-09-19, 2023-09-20, 2023-09-25, 2023-10-02, 2023-10-03,
+            2023-10-16, 2023-10-17, 2023-10-19]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 9 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: FDC
+    dates: [2023-09-14, 2023-09-20, 2023-10-10, 2024-01-04]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 4 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: HU1
+    dates: [2023-09-27, 2023-09-29, 2023-11-07, 2023-11-16, 2023-12-18, 2024-07-22]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 6 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: L10
+    dates: [2023-10-16, 2023-11-03, 2023-11-14, 2023-11-30, 2023-12-19, 2024-01-08]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 6 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: LM8
+    dates: [2023-11-01, 2023-11-15, 2023-12-07, 2024-01-11]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 4 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: MDG
+    dates: [2023-10-02, 2023-11-21, 2023-12-27, 2024-01-08, 2024-01-12, 2024-01-17]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 6 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: PMG
+    dates: [2023-09-14, 2023-10-06, 2023-10-09, 2023-10-10, 2023-11-10]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 5 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: PNC
+    dates: [2023-09-29, 2023-10-06, 2023-10-30, 2023-11-20, 2024-01-11, 2024-06-07,
+            2025-03-10]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 7 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: SMA
+    dates: [2023-11-29, 2023-12-19, 2023-12-20, 2023-12-21, 2024-11-01]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 5 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: SSC
+    dates: [2023-10-03, 2023-10-19, 2023-10-31, 2023-12-06, 2023-12-11]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 5 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: STG
+    dates: [2023-09-27, 2023-10-18, 2023-10-23, 2023-10-24, 2023-11-01, 2023-12-25,
+            2024-01-11]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 7 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: TPC
+    dates: [2023-11-21, 2023-11-30, 2023-12-06, 2023-12-19, 2023-12-20, 2023-12-27,
+            2024-01-05]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 7 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: TTE
+    dates: [2023-12-11, 2023-12-14]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 2 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
 
 known_anomalies:
   - date: 2024-11-15
