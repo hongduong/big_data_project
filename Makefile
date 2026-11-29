@@ -29,6 +29,9 @@ CLEAN_ARGS   ?=
 MACRO_ARGS   ?=
 FLOW_ARGS    ?=
 PROFILE_ARGS ?=
+RSS_ARGS     ?= --max-polls 1
+NEWS_ARGS    ?=
+DQT_ARGS     ?=
 # Regroup existing raw/intraday_history files into one row group per month (no VCI calls).
 REGROUP_ARGS ?=
 SPARK_SUBMIT := docker exec spark-driver spark-submit
@@ -49,7 +52,8 @@ endif
 .PHONY: help build up down health topics smoke-kafka smoke-spark test lint docs stats clean-all \
         ingest-daily ingest-intraday-history regroup-intraday-history replay stream-intraday-once \
         verify-replay etl-clean etl-clean-ref dq-intraday e2e-sample \
-        ingest-macro ingest-foreign-flow ingest-profile
+        ingest-macro ingest-foreign-flow ingest-profile \
+        rss-once stream-news-once dq dq-tables counts
 
 help:
 	@echo "Targets:"
@@ -77,7 +81,13 @@ help:
 	@echo "  verify-replay RUN_ID=.. EXPECTED=..   distinct raw records of a replay run == sent"
 	@echo "  etl-clean [CLEAN_ARGS=--full|'--dates D ...']   raw -> clean for daily and intraday bars"
 	@echo "                     (intraday is incremental: only months whose raw input changed)"
-	@echo "  etl-clean-ref      raw -> clean for macro_daily, foreign_flow, company_profile (skips a table with no raw)"
+	@echo "  etl-clean-ref      raw -> clean for macro_daily, foreign_flow, company_profile, market_news and"
+	@echo "                     trading_calendar (a table with no input is skipped)"
+	@echo "  rss-once [RSS_ARGS='--max-polls 1']   poll the RSS feeds and send news to topic market_news"
+	@echo "  stream-news-once   Kafka market_news -> /data/raw/market_news (availableNow)"
+	@echo "  dq-tables [DQT_ARGS=]   5 check groups on the batch tables (measure only) -> curated/dq_report"
+	@echo "  dq [DQ_ARGS=] [DQT_ARGS=]   dq-tables then dq-intraday"
+	@echo "  counts             row counts and date ranges of every raw/clean/curated table"
 	@echo "  dq-intraday [DQ_ARGS=]   intraday_1m checks (day coverage, minute vs daily volume)"
 	@echo "  e2e-sample         whole sample pipeline in order; fails if any step fails"
 	@echo "  clean-all CONFIRM=yes   down + DELETE ALL VOLUMES (HDFS, Kafka, collector state)"
@@ -277,6 +287,14 @@ stream-intraday-once:
 	@echo "== Kafka intraday_prices -> raw (availableNow, checkpoint on HDFS)"
 	@$(call spark_job,$(JOBS_DIR)/streaming/intraday_to_raw.py --available-now $(STREAM_ARGS))
 
+rss-once:
+	@echo "== RSS feeds -> Kafka market_news (collector)"
+	@docker exec collector python $(JOBS_DIR)/streaming/rss_producer.py $(RSS_ARGS)
+
+stream-news-once:
+	@echo "== Kafka market_news -> raw (availableNow, checkpoint on HDFS)"
+	@$(call spark_job,$(JOBS_DIR)/streaming/news_to_raw.py --available-now $(NEWS_ARGS))
+
 verify-replay:
 	@if [ -z "$(RUN_ID)" ] || [ -z "$(EXPECTED)" ]; then \
 	  echo "usage: make verify-replay RUN_ID=<id> EXPECTED=<sent>"; exit 2; fi
@@ -296,6 +314,20 @@ etl-clean-ref:
 	@$(call spark_job,$(JOBS_DIR)/etl/foreign_flow_raw_to_clean.py)
 	@echo "== company profile raw -> clean"
 	@$(call spark_job,$(JOBS_DIR)/etl/company_profile_raw_to_clean.py)
+	@echo "== market news raw -> clean"
+	@$(call spark_job,$(JOBS_DIR)/etl/market_news_raw_to_clean.py)
+	@echo "== trading calendar (from clean daily VNINDEX)"
+	@$(call spark_job,$(JOBS_DIR)/etl/trading_calendar_raw_to_clean.py)
+
+dq-tables:
+	@echo "== DQ batch tables: completeness, uniqueness, validity, price jumps, VCI vs VNDirect"
+	@$(call spark_job,$(JOBS_DIR)/dq/tables_dq.py $(DQT_ARGS))
+
+dq: dq-tables dq-intraday
+
+counts:
+	@echo "== row counts per table"
+	@$(call spark_job,$(JOBS_DIR)/dq/table_counts.py)
 
 # The job exits 0 whenever it ran; each check's pass/fail is inside its JSON line.
 dq-intraday:
