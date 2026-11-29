@@ -288,9 +288,14 @@ In một dòng JSON, nối kết quả vào `curated/dq_report` (trừ khi `--no
 `stocklake/dq/tables.py` (runner) và `stocklake/dq/checks/{tables_completeness, tables_uniqueness,
 tables_validity, price_jump, cross_source}.py`.
 
-**Mọi check hiện CHỈ ĐO**: `threshold` null, `passed` true, `basis` = `all_data`, kết luận luôn
-đạt. Ngưỡng đề xuất nằm trong hằng số đầu mỗi module và trong JSON `suggested_thresholds`
-(`applied: false`); chỉ bật sau khi duyệt số đo.
+**10 check có ngưỡng áp dụng từ 29/11/2026** (bảng bên dưới), tính vào `passed` tổng; mọi check
+còn lại vẫn CHỈ ĐO (`threshold` null, `passed` true). `basis` = `all_data` cho mọi check. Bảng
+ngưỡng áp dụng là hằng số `APPLIED_THRESHOLDS` (tên check -> toán tử, giá trị) ở
+`stocklake/dq/checks/tables_common.py`, áp khi dựng kết quả (`apply_thresholds`). Ngưỡng đề xuất
+còn lại nằm trong hằng số đầu mỗi module và JSON `suggested_thresholds` (`applied: false`).
+`passed` tổng = mọi check có ngưỡng đều đạt; check có ngưỡng mà metric null (không tính được) là
+không đạt. Job thoát mã 0 mỗi khi chạy xong kể cả `passed` false (đạt/không đạt nằm trong JSON, như
+DQ nến phút); chỉ lỗi khoá hoặc lỗi đọc mới thoát khác 0.
 
 - **Khoá**: khoá đọc `clean.<bảng>` của mọi bảng clean cần đọc, theo thứ tự `daily_ohlcv`,
   `company_profile`, `foreign_flow`, `macro_daily`, `trading_calendar` (daily trước, khớp DQ nến
@@ -340,30 +345,42 @@ tables_validity, price_jump, cross_source}.py`.
   liên tiếp có tỉ lệ vci/vnd lệch > 0,1% và đứng yên trong ±0,1% (dùng lại
   `intraday_close.find_runs`); JSON `per_symbol` và `constant_ratio_runs`.
 
+### Ngưỡng áp dụng từ 29/11/2026
+
+| check_name | Ngưỡng (đạt khi) | Lý do |
+|---|---|---|
+| `{daily_ohlcv, foreign_flow, macro_daily, company_profile, trading_calendar, raw_daily_ohlcv}_duplicate_key_groups` (6 check) | = 0 | khoá chính phải duy nhất (raw: theo file ghi đè) |
+| `daily_ohlcv_non_positive_price` | = 0 | giá đã điều chỉnh luôn > 0 |
+| `daily_ohlcv_session_coverage_ratio` | >= 0.99 | VCI vẫn có dòng cho phần lớn phiên ngừng giao dịch |
+| `foreign_flow_session_coverage_ratio` | >= 0.99 | như nến ngày |
+| `cross_source_return_diff_share_le_0_1pp` | >= 0.99 | cùng sự kiện thì lợi suất trùng |
+
 ### Ngưỡng đề xuất (đề xuất, chưa áp dụng)
+
+Chưa áp dụng, chỉ đo; 10 check đã áp dụng ở bảng trên không còn nằm ở đây (dòng gộp "ràng buộc
+OHLC, ..." chỉ gồm phần chưa áp dụng, không có `daily_ohlcv_non_positive_price`).
 
 | check_name | Đề xuất | Lý do |
 |---|---|---|
-| `daily_ohlcv_session_coverage_ratio` | >= 0.99 | VCI vẫn có dòng cho phần lớn phiên ngừng giao dịch |
 | `daily_ohlcv_symbols_coverage_lt_95pct` | <= 5 | vài mã đình chỉ dài có thể < 95% thật |
-| `foreign_flow_session_coverage_ratio` | >= 0.99 | như nến ngày |
 | `macro_daily_max_gap_days_max` | <= 5 | lễ Mỹ dài nhất + cuối tuần = 4 ngày lịch |
 | `macro_daily_staleness_days_max` | <= 10 | FRED trễ khoảng 1 tuần |
 | `company_profile_null_rate_listed_date` | <= 0 | đã đo: mọi mã có listed_date |
 | `company_profile_null_rate_icb_code` | <= 0.01 | đã đo 2/412 ≈ 0,5% |
 | `company_profile_symbols_in_daily_not_in_profile` | <= 0 | mọi mã có giá phải có hồ sơ |
 | `trading_calendar_last_trading_day_lag_days` | = 0 | lịch suy ra từ VNINDEX cùng lượt clean |
-| `*_duplicate_key_groups` (6 bảng) | = 0 | khoá chính phải duy nhất |
-| ràng buộc OHLC, giá > 0, OHLC null, ngày ngoài lịch/cuối tuần của daily; volume âm, net_vol sai của foreign_flow; macro <= 0, ngày tương lai; listed_date tương lai | = 0 | bất biến của dữ liệu đúng |
+| ràng buộc OHLC, OHLC null, ngày ngoài lịch/cuối tuần của daily; volume âm, net_vol sai của foreign_flow; macro <= 0, ngày tương lai; listed_date tương lai | = 0 | bất biến của dữ liệu đúng |
 | `daily_price_jumps_gt_10pct_unexplained` | = 0 | biên độ ±7% trên giá đã điều chỉnh: bước > 10% phải được ghi chú |
 | `cross_source_close_rel_diff_p95` | <= 0.01 | lệch hằng 0,4–1% ở lịch sử cũ là đã biết |
-| `cross_source_return_diff_share_le_0_1pp` | >= 0.99 | cùng sự kiện thì lợi suất trùng |
 | `cross_source_volume_within_1pct_share` | >= 0.95 | chưa đo, đặt tạm |
 
 ### JSON
 
-Cấp cao nhất: `run_id`, `verdict_rule`, `passed`, `measure_only`, `tables`, `symbols`, `run_date`,
-`tables_missing`, `calendar` (`source`, `trading_days`, `first`, `last`), `suggested_thresholds`,
+Cấp cao nhất: `run_id`, `verdict_rule`, `passed`, `measure_only` (false), `applied_checks` (tên
+check có ngưỡng áp dụng trong lượt này; bảng không chọn/không đọc được thì vắng), `tables`,
+`symbols`, `run_date`, `tables_missing`, `calendar` (`source`, `trading_days`, `first`, `last`),
+`thresholds` (10 ngưỡng đã áp dụng: `table_name`, `op`, `value`, `reason`, `applied: true`),
+`suggested_thresholds` (ngưỡng chưa áp dụng, `applied: false`),
 `results` (mỗi check: `check_name`, `group`, `table_name`, `metric`, `threshold`, `passed`,
 `basis`), `completeness`, `uniqueness`, `validity`, `price_jump`, `cross_source`,
 `known_price_basis_diffs`, `lock_waited_s`, `rows_written`.

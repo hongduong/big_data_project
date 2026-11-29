@@ -15,8 +15,16 @@ from stocklake.dq.checks import price_jump as pj
 from stocklake.dq.checks import tables_completeness as comp
 from stocklake.dq.checks import tables_uniqueness as uniq
 from stocklake.dq.checks import tables_validity as val
-from stocklake.dq.checks.tables_common import Suggested, measure, quantile, suggested_json
+from stocklake.dq.checks.tables_common import (
+    APPLIED_THRESHOLDS,
+    Suggested,
+    apply_thresholds,
+    measure,
+    quantile,
+    suggested_json,
+)
 from stocklake.dq.notes import KnownPriceBasisDiff
+from stocklake.dq.verdict import build_verdict
 
 D = dt.date
 TS = dt.datetime(2026, 11, 29, tzinfo=dt.timezone.utc)
@@ -78,12 +86,11 @@ def test_suggested_threshold_table_shape():
         assert s["op"] in (">=", "<=", "==")
         assert isinstance(s["value"], (int, float)) and not isinstance(s["value"], bool)
         assert s["applied"] is False and s["reason"].strip()
+    assert not set(sug) & set(APPLIED_THRESHOLDS), "ngưỡng đã áp dụng không còn là đề xuất"
     for must in (
         "daily_price_jumps_gt_10pct_unexplained",
-        "daily_ohlcv_duplicate_key_groups",
-        "raw_daily_ohlcv_duplicate_key_groups",
-        "daily_ohlcv_session_coverage_ratio",
         "cross_source_close_rel_diff_p95",
+        "daily_ohlcv_symbols_coverage_lt_95pct",
     ):
         assert must in sug
     json.dumps(sug)
@@ -91,6 +98,76 @@ def test_suggested_threshold_table_shape():
         suggested_json([Suggested("a", "t", "<=", 0, "x"), Suggested("a", "t", "<=", 1, "y")])
     with pytest.raises(ValueError):
         Suggested("a", "t", "<", 0, "x")
+
+
+EXPECTED_APPLIED = {
+    "daily_ohlcv_duplicate_key_groups": ("==", 0),
+    "foreign_flow_duplicate_key_groups": ("==", 0),
+    "macro_daily_duplicate_key_groups": ("==", 0),
+    "company_profile_duplicate_key_groups": ("==", 0),
+    "trading_calendar_duplicate_key_groups": ("==", 0),
+    "raw_daily_ohlcv_duplicate_key_groups": ("==", 0),
+    "daily_ohlcv_non_positive_price": ("==", 0),
+    "daily_ohlcv_session_coverage_ratio": (">=", 0.99),
+    "foreign_flow_session_coverage_ratio": (">=", 0.99),
+    "cross_source_return_diff_share_le_0_1pp": (">=", 0.99),
+}
+
+
+def test_applied_threshold_table_is_the_approved_ten():
+    assert APPLIED_THRESHOLDS == EXPECTED_APPLIED
+    assert set(APPLIED_THRESHOLDS) <= set(dqt.ALL_CHECK_NAMES)
+    ap = dqt.applied_thresholds()
+    assert set(ap) == set(EXPECTED_APPLIED)
+    for name, a in ap.items():
+        assert (a["op"], a["value"]) == EXPECTED_APPLIED[name]
+        assert a["applied"] is True and a["reason"].strip() and a["table_name"]
+    json.dumps(ap)
+    # mọi ngưỡng đề xuất + đã áp dụng = bảng đề xuất gốc, không mất mục nào
+    assert len(ap) + len(dqt.suggested_thresholds()) == len(dqt._all_suggested())
+
+
+def _group(name):
+    return "uniqueness" if "duplicate" in name else "validity"
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED_APPLIED))
+def test_apply_thresholds_pass_fail_and_none_per_applied_check(name):
+    op, value = EXPECTED_APPLIED[name]
+    good = value
+    bad = (value + 1) if op == "==" else value - 0.01
+    for metric, ok in ((good, True), (bad, False), (None, False)):
+        (r,) = apply_thresholds([measure("r", "t", name, metric, TS)])
+        assert r.threshold == value and r.passed is ok, (name, metric)
+        assert r.metric_value == (None if metric is None else float(metric))
+    # biên: >= 0.99 đạt khi đúng 0.99
+    if op == ">=":
+        (r,) = apply_thresholds([measure("r", "t", name, value, TS)])
+        assert r.passed is True
+
+
+def test_apply_thresholds_leaves_other_checks_measure_only_and_verdict_follows():
+    others = [
+        measure("r", "t", "daily_price_jumps_gt_10pct_unexplained", 5, TS),
+        measure("r", "t", "daily_ohlcv_symbols_coverage_lt_95pct", 9, TS),
+        measure("r", "t", "daily_ohlcv_null_ohlc", None, TS),
+    ]
+    clean = [measure("r", "t", n, v, TS) for n, (_, v) in EXPECTED_APPLIED.items()]
+    ok = apply_thresholds([*clean, *others])
+    assert [(r.threshold, r.passed) for r in ok[len(clean) :]] == [(None, True)] * 3
+    assert all(r.threshold is not None and r.passed for r in ok[: len(clean)])
+    assert build_verdict([], [], ok, _group).passed is True
+    # từng check có ngưỡng rớt -> kết luận tổng rớt
+    for name in EXPECTED_APPLIED:
+        op, value = EXPECTED_APPLIED[name]
+        bad = (value + 1) if op == "==" else value - 0.5
+        res = [
+            measure("r", "t", n, bad if n == name else v, TS)
+            for n, (_, v) in EXPECTED_APPLIED.items()
+        ]
+        v = build_verdict([], [], apply_thresholds([*res, *others]), _group)
+        assert v.passed is False, name
+        assert [c["check_name"] for c in v.checks if not c["passed"]] == [name]
 
 
 def test_parse_tables_and_needed_locks_order():

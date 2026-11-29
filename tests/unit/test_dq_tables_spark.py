@@ -8,6 +8,8 @@ import pytest
 pytestmark = pytest.mark.spark
 pytest.importorskip("pyspark")
 
+from stocklake.dq.checks.tables_common import APPLIED_THRESHOLDS  # noqa: E402
+
 D = dt.date
 UTC = dt.timezone.utc
 # T2 02/11/2026 .. T6 13/11/2026 (10 phiên); END = T6 06/11, phiên đầu sau END = T2 09/11
@@ -250,16 +252,37 @@ def test_source_pairs_kvnd_conversion_dedup_and_outer_join(spark):
 # ---------------------------------------------------------------------------------- runner
 
 
-def _tables(spark, with_calendar=True):
+def _clean_raw_rows(skew=False):
+    """Raw sạch: AAA đủ 10 phiên ở hai nguồn, không trùng khoá, lợi suất hai nguồn trùng nhau.
+    `skew`: vndirect lệch +5% ở các phiên chẵn nên lợi suất hai nguồn lệch nhau gần hết."""
+    t = dt.datetime(2026, 11, 20, tzinfo=UTC)
+    rows = []
+    for i, d in enumerate(DAYS):
+        c = 10000.0 + 100 * i
+        c_vnd = c * 1.05 if skew and i % 2 == 0 else c
+        rows.append(("AAA", d, "vci", c, 1000, "vnd", t))
+        rows.append(("AAA", d, "vndirect", c_vnd / 1000.0, 1000, "kvnd", t))
+    return rows
+
+
+def _tables(spark, with_calendar=True, variant="dirty"):
+    """`variant`: dirty = khung có chủ ý bẩn (thiếu phiên, raw trùng khoá, hai nguồn lệch);
+    clean = mọi check có ngưỡng đạt; dup / nonpos / lowcov / xs = clean cộng đúng một lỗi
+    (khoá daily trùng; giá <= 0; thiếu 2 phiên ở daily và foreign_flow; lợi suất hai nguồn lệch)."""
+    dirty = variant == "dirty"
     rows = []
     for d in DAYS:
         rows.append(bar("VNINDEX", d, 1000.0, volume=0))
         rows.append(bar("AAA", d, 11500.0 if d >= DAYS[7] else 10000.0))  # +15% ở 11/11
         rows.append(bar("VBB", d, 12700.0 if d <= END else 12250.0))
-        if d != DAYS[2]:
-            rows.append(bar("BBB", d, 20000.0))  # thiếu 04/11
+        gap = d == DAYS[2] if dirty else (variant == "lowcov" and d in DAYS[2:4])
+        if not gap:
+            rows.append(bar("BBB", d, -1.0 if variant == "nonpos" and d == DAYS[1] else 20000.0))
+    if variant == "dup":
+        rows.append(bar("AAA", DAYS[0], 10000.0))  # trùng khoá (AAA, 02/11)
     flow = [flow_row(s, d) for s in ("AAA", "VBB") for d in DAYS]
-    flow += [flow_row("BBB", d) for d in DAYS if d != DAYS[3]]
+    flow_gaps = (DAYS[3],) if dirty else (DAYS[2:4] if variant == "lowcov" else ())
+    flow += [flow_row("BBB", d) for d in DAYS if d not in flow_gaps]
     macro = [
         (sid, d, 4.1)
         for sid in ("DGS10", "^TNX")
@@ -284,17 +307,18 @@ def _tables(spark, with_calendar=True):
         tables["trading_calendar"] = spark.createDataFrame(
             cal, "trade_date date, is_trading_day boolean"
         )
-    raw = spark.createDataFrame(_raw_rows(), RAW_SCHEMA)
+    raw_rows = _raw_rows() if dirty else _clean_raw_rows(skew=variant == "xs")
+    raw = spark.createDataFrame(raw_rows, RAW_SCHEMA)
     return tables, raw
 
 
-def _run(spark, monkeypatch, with_calendar=True, **kw):
+def _run(spark, monkeypatch, with_calendar=True, variant="dirty", **kw):
     pytest.importorskip("stocklake.common.locks", reason="module khoá chưa có")
     from stocklake.common.locks import MemoryLockFs
     from stocklake.dq import tables as dqt
     from stocklake.dq.notes import DqNotes
 
-    tables, raw = _tables(spark, with_calendar)
+    tables, raw = _tables(spark, with_calendar, variant)
     monkeypatch.setattr(dqt, "_read_clean", lambda _s, table, cols: tables[table].select(*cols))
     monkeypatch.setattr(dqt, "_read_raw_daily", lambda _s: raw.select(*dqt.RAW_COLS))
     report = dqt.run_tables_dq(
@@ -344,16 +368,35 @@ EXPECTED = (
 )
 
 
-def test_runner_all_measure_only_and_expected_checks(spark, monkeypatch):
+def test_runner_applied_thresholds_and_expected_checks(spark, monkeypatch):
     from stocklake.dq import tables as dqt
 
     rep = _run(spark, monkeypatch)
     checks = {c["check_name"]: c for c in rep["results"]}
     assert set(EXPECTED) <= set(checks)
     assert set(checks) <= set(dqt.ALL_CHECK_NAMES)
-    assert all(c["threshold"] is None and c["passed"] is True for c in rep["results"])
+    for c in rep["results"]:
+        if c["check_name"] in APPLIED_THRESHOLDS:
+            op, value = APPLIED_THRESHOLDS[c["check_name"]]
+            assert c["threshold"] == value
+            ok = c["metric"] is not None and (
+                c["metric"] >= value if op == ">=" else c["metric"] == value
+            )
+            assert c["passed"] is ok, c
+        else:
+            assert c["threshold"] is None and c["passed"] is True, c
     assert all(c["basis"] == "all_data" for c in rep["results"])
-    assert rep["passed"] is True and rep["measure_only"] is True and rep["rows_written"] == 0
+    assert rep["measure_only"] is False and rep["rows_written"] == 0
+    assert set(rep["applied_checks"]) == set(APPLIED_THRESHOLDS) == set(rep["thresholds"])
+    # khung bẩn: thiếu phiên daily/flow, raw trùng khoá, lợi suất hai nguồn lệch -> rớt
+    failed = {c["check_name"] for c in rep["results"] if not c["passed"]}
+    assert {
+        "daily_ohlcv_session_coverage_ratio",
+        "foreign_flow_session_coverage_ratio",
+        "raw_daily_ohlcv_duplicate_key_groups",
+        "cross_source_return_diff_share_le_0_1pp",
+    } <= failed
+    assert rep["passed"] is False
     assert rep["tables_missing"] == {} and rep["calendar"]["source"] == dqt.CALENDAR_FROM_TABLE
     groups = {c["group"] for c in rep["results"]}
     assert groups == {"completeness", "uniqueness", "validity", "price_jump", "cross_source"}
@@ -370,8 +413,45 @@ def test_runner_all_measure_only_and_expected_checks(spark, monkeypatch):
     assert (ks["symbol"], ks["trade_date"], ks["label"]) == ("VBB", "2026-11-09", LABEL)
     assert ks["within_tolerance"] is True
     assert set(rep["suggested_thresholds"]) <= set(dqt.ALL_CHECK_NAMES)
+    assert not set(rep["suggested_thresholds"]) & set(rep["thresholds"])
     for key in ("completeness", "uniqueness", "validity", "price_jump", "cross_source"):
         assert rep[key], key
+
+
+def _failed(rep):
+    return {c["check_name"] for c in rep["results"] if not c["passed"]}
+
+
+def test_runner_clean_fixture_passes_every_applied_check(spark, monkeypatch):
+    rep = _run(spark, monkeypatch, variant="clean")
+    assert _failed(rep) == set()
+    assert rep["passed"] is True and rep["measure_only"] is False
+    by = {c["check_name"]: c for c in rep["results"]}
+    assert set(rep["applied_checks"]) == set(APPLIED_THRESHOLDS)
+    for name, (_, value) in APPLIED_THRESHOLDS.items():
+        assert by[name]["threshold"] == value and by[name]["passed"] is True
+    # check chưa áp dụng vẫn chỉ đo dù số đo "xấu" (AAA +15% ở 11/11)
+    jump = by["daily_price_jumps_gt_10pct_unexplained"]
+    assert jump["metric"] == 1 and jump["threshold"] is None and jump["passed"] is True
+
+
+@pytest.mark.parametrize(
+    ("variant", "failing"),
+    [
+        ("dup", "daily_ohlcv_duplicate_key_groups"),
+        ("nonpos", "daily_ohlcv_non_positive_price"),
+        ("lowcov", "daily_ohlcv_session_coverage_ratio"),
+        ("lowcov", "foreign_flow_session_coverage_ratio"),
+        ("xs", "cross_source_return_diff_share_le_0_1pp"),
+    ],
+)
+def test_runner_single_defect_fails_that_check_and_overall(spark, monkeypatch, variant, failing):
+    rep = _run(spark, monkeypatch, variant=variant)
+    by = {c["check_name"]: c for c in rep["results"]}
+    assert by[failing]["passed"] is False and by[failing]["threshold"] is not None
+    assert failing in _failed(rep)
+    assert rep["passed"] is False
+    assert failing in rep["applied_checks"]
 
 
 def test_runner_calendar_fallback_to_vnindex(spark, monkeypatch):
@@ -384,7 +464,8 @@ def test_runner_calendar_fallback_to_vnindex(spark, monkeypatch):
     names = {c["check_name"] for c in rep["results"]}
     assert "daily_ohlcv_session_coverage_ratio" in names
     assert not any(n.startswith("trading_calendar_") for n in names)
-    assert rep["passed"] is True
+    assert "trading_calendar_duplicate_key_groups" not in rep["applied_checks"]
+    assert rep["passed"] is False  # khung bẩn: các check có ngưỡng vẫn rớt
 
 
 def test_runner_tables_and_symbols_filter_take_only_needed_locks(spark, monkeypatch):

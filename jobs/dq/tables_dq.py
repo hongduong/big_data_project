@@ -1,6 +1,8 @@
 """Job DQ các bảng batch: 5 nhóm check (đầy đủ, duy nhất, hợp lệ, bước giá, VCI ↔ VNDirect).
 
-Mọi check hiện chỉ đo (luôn đạt); ngưỡng đề xuất nằm trong JSON `suggested_thresholds`.
+10 check có ngưỡng áp dụng từ 29/11/2026 (JSON `thresholds`, tính vào `passed`); còn lại chỉ đo,
+ngưỡng đề xuất ở `suggested_thresholds`. Job thoát mã 0 mỗi khi chạy xong, kể cả `passed` false
+(đạt/không đạt nằm trong JSON, như DQ nến phút); chỉ lỗi khoá/đọc mới thoát khác 0.
 
 Chạy: spark-submit jobs/dq/tables_dq.py [--tables daily_ohlcv,foreign_flow] [--symbols FPT VNM]
       [--no-write]

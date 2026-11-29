@@ -1,8 +1,9 @@
 """DQ các bảng batch: 5 nhóm check trên clean daily_ohlcv, foreign_flow, macro_daily,
 company_profile, trading_calendar và raw daily_ohlcv (đối chiếu VCI ↔ VNDirect).
 
-Mọi check hiện CHỈ ĐO (threshold None, passed True, kết luận luôn đạt); ngưỡng đề xuất nằm ở
-JSON `suggested_thresholds`, chưa áp dụng. Kết quả nối vào curated/dq_report (trừ khi
+10 check có ngưỡng ÁP DỤNG từ 29/11/2026 (`tables_common.APPLIED_THRESHOLDS`, tính vào `passed`
+tổng); mọi check còn lại CHỈ ĐO (threshold None, passed True) và ngưỡng đề xuất nằm ở JSON
+`suggested_thresholds`, chưa áp dụng. Kết quả nối vào curated/dq_report (trừ khi
 `write=False`), cùng cách đặt tên/basis như DQ nến phút (`basis` = all_data).
 
 Khoá: đọc clean dưới khoá đọc `clean.<bảng>` của mọi bảng clean cần đọc, xin theo thứ tự cố định
@@ -36,7 +37,15 @@ from stocklake.dq.checks import tables_completeness as comp
 from stocklake.dq.checks import tables_uniqueness as uniq
 from stocklake.dq.checks import tables_validity as val
 from stocklake.dq.checks._util import json_value
-from stocklake.dq.checks.tables_common import INDEX_SYMBOL, iso, measure, suggested_json
+from stocklake.dq.checks.tables_common import (
+    APPLIED_THRESHOLDS,
+    INDEX_SYMBOL,
+    applied_json,
+    apply_thresholds,
+    iso,
+    measure,
+    suggested_json,
+)
 from stocklake.dq.intraday import wait_for_executors
 from stocklake.dq.notes import DqNotes, load_dq_notes
 from stocklake.dq.verdict import build_verdict
@@ -100,8 +109,11 @@ RAW_COLS = ("symbol", "trade_date", "source", "close", "volume", "price_unit", "
 CALENDAR_FROM_TABLE = "clean.trading_calendar"
 CALENDAR_FROM_VNINDEX = "clean.daily_ohlcv (ngày có VNINDEX)"
 VERDICT_RULE = (
-    "DQ các bảng batch: mọi check hiện CHỈ ĐO (threshold null, passed luôn true, basis=all_data); "
-    "passed tổng luôn true. Ngưỡng đề xuất ở suggested_thresholds, chưa áp dụng."
+    "DQ các bảng batch (basis=all_data): 10 check có ngưỡng áp dụng từ 29/11/2026 (khoá trùng = 0 "
+    "ở 6 bảng, daily_ohlcv_non_positive_price = 0, phủ phiên daily/foreign_flow >= 0.99, "
+    "cross_source_return_diff_share_le_0_1pp >= 0.99; xem thresholds); metric null của check có "
+    "ngưỡng = không đạt. passed tổng = mọi check có ngưỡng đều đạt. Check còn lại chỉ đo "
+    "(threshold null, passed true); ngưỡng đề xuất ở suggested_thresholds, chưa áp dụng."
 )
 ALL_CHECK_NAMES: tuple[str, ...] = (
     *comp.CHECK_NAMES,
@@ -112,12 +124,20 @@ ALL_CHECK_NAMES: tuple[str, ...] = (
 )
 
 
+def _all_suggested() -> list[Any]:
+    return [*comp.SUGGESTED, *uniq.SUGGESTED, *val.SUGGESTED, *pj.SUGGESTED, *xs.SUGGESTED]
+
+
 def suggested_thresholds() -> dict[str, dict[str, object]]:
-    """Bảng ngưỡng ĐỀ XUẤT của mọi nhóm (chưa áp dụng): {check_name: {table_name, op, value,
-    reason, applied=False}}."""
-    return suggested_json(
-        [*comp.SUGGESTED, *uniq.SUGGESTED, *val.SUGGESTED, *pj.SUGGESTED, *xs.SUGGESTED]
-    )
+    """Ngưỡng ĐỀ XUẤT còn CHƯA áp dụng: {check_name: {table_name, op, value, reason,
+    applied=False}} (10 check đã áp dụng nằm ở `applied_thresholds`)."""
+    return suggested_json(_all_suggested())
+
+
+def applied_thresholds() -> dict[str, dict[str, object]]:
+    """Ngưỡng ĐÃ áp dụng (APPLIED_THRESHOLDS): {check_name: {table_name, op, value, reason,
+    applied=True}}; JSON `thresholds`."""
+    return applied_json(_all_suggested())
 
 
 def parse_tables(arg: str | Sequence[str] | None) -> tuple[str, ...]:
@@ -205,9 +225,11 @@ def run_tables_dq(
     hôm nay, UTC) dùng cho check "ngày ở tương lai". Bảng được chọn mà không đọc được thì bỏ qua
     check của nó và ghi vào `tables_missing`. `LockTimeout` bay ra cho bên gọi.
 
-    Trả dict JSON-serialisable: run_id, verdict_rule, passed, measure_only, tables, symbols,
-    run_date, tables_missing, calendar, suggested_thresholds, results, completeness, uniqueness,
-    validity, price_jump, cross_source, known_price_basis_diffs, lock_waited_s, rows_written.
+    Trả dict JSON-serialisable: run_id, verdict_rule, passed, measure_only (false),
+    applied_checks (check có ngưỡng áp dụng trong lượt này), tables, symbols, run_date,
+    tables_missing, calendar, thresholds (đã áp dụng), suggested_thresholds (chưa áp dụng),
+    results, completeness, uniqueness, validity, price_jump, cross_source,
+    known_price_basis_diffs, lock_waited_s, rows_written.
     """
     from stocklake.common import locks
     from stocklake.dq.report import write_report
@@ -456,6 +478,7 @@ def _compute(
         for df in cached:
             df.unpersist()
 
+    results = apply_thresholds(results)
     verdict = build_verdict([], [], results, groups.__getitem__)
     checks = [
         {**c, "metric": json_value(c["metric"]), "threshold": json_value(c["threshold"])}
@@ -465,7 +488,8 @@ def _compute(
         "run_id": run_id,
         "verdict_rule": VERDICT_RULE,
         "passed": verdict.passed,
-        "measure_only": True,
+        "measure_only": False,
+        "applied_checks": [r.check_name for r in results if r.check_name in APPLIED_THRESHOLDS],
         "tables": list(selected),
         "symbols": symbols,
         "run_date": iso(run_date),
@@ -480,6 +504,7 @@ def _compute(
                 "last": iso(cal_days[-1]) if cal_days else None,
             }
         ),
+        "thresholds": applied_thresholds(),
         "suggested_thresholds": suggested_thresholds(),
         "results": checks,
         **{k: _jsonable(v) for k, v in sections.items()},
