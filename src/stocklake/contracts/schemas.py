@@ -370,6 +370,12 @@ CURATED_SYMBOL_DAILY_FEATURES = TableSchema(
         _c("volume_ratio_20d", "double", nullable=True, description="KL / TB 20 ngày"),
         _c("foreign_net_5d", "double", nullable=True, description="Khối ngoại ròng 5 ngày"),
         _c("macro_vol_20d", "double", nullable=True, description="Biến động vĩ mô"),
+        _c(
+            "sp500_ret_1d",
+            "double",
+            nullable=True,
+            description="Lợi suất 1 phiên S&P 500 (as-of available_at)",
+        ),
         _c("feature_available_at", "timestamp", description="Max available_at của đầu vào"),
         _c("label_up_t5", "int", nullable=True, description="1 nếu giá sau 5 phiên tăng"),
     ),

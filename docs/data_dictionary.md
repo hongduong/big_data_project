@@ -350,6 +350,7 @@ Bảng feature cho mô hình
 | `volume_ratio_20d` | double | có | KL / TB 20 ngày |
 | `foreign_net_5d` | double | có | Khối ngoại ròng 5 ngày |
 | `macro_vol_20d` | double | có | Biến động vĩ mô |
+| `sp500_ret_1d` | double | có | Lợi suất 1 phiên S&P 500 (as-of available_at) |
 | `feature_available_at` | timestamp | không | Max available_at của đầu vào |
 | `label_up_t5` | int | có | 1 nếu giá sau 5 phiên tăng |
 
