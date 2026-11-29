@@ -1,4 +1,4 @@
-"""Nạp và xử lý dữ liệu cho dashboard (Lát 1: đọc tạm lớp clean).
+"""Nạp và xử lý dữ liệu cho dashboard: clean (biểu đồ giá) và curated (thị trường, DQ, ML).
 
 Phần đầu là hàm thuần (chỉ dùng thư viện chuẩn) để test không cần streamlit/pandas.
 Các loader có cache import pandas/pyarrow bên trong hàm.
@@ -354,3 +354,200 @@ def table_status(kind: str) -> dict[str, Any]:
         "last": mm["max"],
         "symbols_label": "mã",
     }
+
+
+# ------------------------------------------------------------ lớp curated (Lát 2)
+
+MARKET_PATH = table_path("curated", "market_daily")
+FEATURES_PATH = table_path("curated", "symbol_daily_features")
+ML_RESULTS_PATH = table_path("curated", "ml_results")
+DQ_REPORT_PATH = table_path("curated", "dq_report")
+PROFILE_PATH = table_path("clean", "company_profile")
+MARKET_COLUMNS = [
+    "trade_date",
+    "advancers",
+    "decliners",
+    "unchanged",
+    "total_volume",
+    "total_value",
+    "foreign_net_val",
+    "vnindex_close",
+]
+ML_COLUMNS = [
+    "run_id",
+    "scenario",
+    "model",
+    "accuracy",
+    "f1_macro",
+    "auc",
+    "train_start",
+    "train_end",
+    "test_start",
+    "test_end",
+]
+DQ_COLUMNS = [
+    "run_id",
+    "table_name",
+    "check_name",
+    "metric_value",
+    "threshold",
+    "passed",
+    "run_ts",
+]
+PROFILE_COLUMNS = ["symbol", "company_name", "icb_code"]
+# Bảng curated hiện trên trang chính: tên -> (cột ngày cho khoảng thời gian, có run_id không)
+CURATED_TABLES = {
+    "market_daily": ("trade_date", False),
+    "symbol_daily_features": ("trade_date", False),
+    "ml_results": ("test_end", True),
+    "dq_report": ("run_ts", True),
+}
+
+
+def features_filters(
+    start: date | None = None, end: date | None = None, symbols: Sequence[str] | None = None
+) -> list[tuple[str, str, Any]] | None:
+    """Bộ lọc pyarrow cho symbol_daily_features (bảng KHÔNG phân vùng: không thêm year)."""
+    return build_filters(symbols, start, end, partitions=())
+
+
+def is_data_file(rel_path: str) -> bool:
+    """File dữ liệu Parquet trong thư mục bảng (bỏ `_SUCCESS`, `_spark_metadata/`, file tạm)."""
+    parts = [p for p in rel_path.strip("/").split("/") if p]
+    if not parts or any(p.startswith(("_", ".")) for p in parts):
+        return False
+    return parts[-1].endswith(".parquet")
+
+
+def _df_dates(df, cols: Sequence[str]):
+    """Đổi các cột date (object sau to_pandas) / timestamp sang datetime64 không múi giờ."""
+    import pandas as pd
+
+    for c in cols:
+        if c in df:
+            s = pd.to_datetime(df[c])
+            if getattr(s.dt, "tz", None) is not None:
+                s = s.dt.tz_convert("UTC").dt.tz_localize(None)
+            df[c] = s
+    return df
+
+
+@_cache
+def load_market_daily():
+    """curated/market_daily (~3 nghìn dòng, đọc hết), sắp theo trade_date."""
+    table = _read(MARKET_PATH, MARKET_COLUMNS, None)
+    if table is None:
+        return _empty(MARKET_COLUMNS)
+    df = _to_pandas(table, MARKET_COLUMNS)
+    return df.sort_values("trade_date").reset_index(drop=True)
+
+
+@_cache
+def latest_feature_date(non_null: str | None = None) -> date | None:
+    """Ngày mới nhất của symbol_daily_features; `non_null` = chỉ tính dòng có cột đó khác null.
+
+    Chỉ đọc 1-2 cột (~945 nghìn giá trị), không nạp cả bảng.
+    """
+    import pyarrow.compute as pc
+
+    cols = ["trade_date"] + ([non_null] if non_null else [])
+    table = _read(FEATURES_PATH, cols, None)  # lọc null sau khi đọc (chỉ 1-2 cột)
+    if table is None:
+        return None
+    dates = table.column("trade_date")
+    if non_null:
+        dates = pc.filter(dates, pc.is_valid(table.column(non_null)))
+    if len(dates) == 0:
+        return None
+    return pc.max(dates).as_py()
+
+
+@_cache
+def load_features(
+    columns: tuple[str, ...],
+    start: date | None = None,
+    end: date | None = None,
+    symbols: tuple[str, ...] | None = None,
+):
+    """Các cột `columns` của symbol_daily_features, lọc ngày/mã bằng filter pyarrow khi đọc.
+
+    Luôn gọi với khoảng ngày hẹp (vd một ngày mới nhất): container dashboard chỉ có 1GB RAM.
+    """
+    cols = list(dict.fromkeys(["symbol", "trade_date", *columns]))
+    table = _read(FEATURES_PATH, cols, features_filters(start, end, symbols))
+    if table is None:
+        return _empty(cols)
+    df = _df_dates(_to_pandas(table, cols), ["feature_available_at"])
+    return df.sort_values(["trade_date", "symbol"]).reset_index(drop=True)
+
+
+@_cache
+def load_company_profile():
+    """clean/company_profile: mã, tên, mã ngành ICB (chỉ hiện mã, không tra tên ngành)."""
+    table = _read(PROFILE_PATH, PROFILE_COLUMNS, None)
+    if table is None:
+        return _empty(PROFILE_COLUMNS)
+    return table.to_pandas()
+
+
+@_cache
+def load_ml_results():
+    """curated/ml_results (nhỏ: ~24 dòng mỗi run; ghi append nhiều run_id)."""
+    table = _read(ML_RESULTS_PATH, ML_COLUMNS, None)
+    if table is None:
+        return _empty(ML_COLUMNS)
+    return _df_dates(table.to_pandas(), ["train_start", "train_end", "test_start", "test_end"])
+
+
+@_cache
+def load_dq_report(run_id: str | None = None):
+    """curated/dq_report (ghi append nhiều run_id); `run_id` lọc một run khi đọc."""
+    filters = [("run_id", "==", run_id)] if run_id else None
+    table = _read(DQ_REPORT_PATH, DQ_COLUMNS, filters)
+    if table is None:
+        return _empty(DQ_COLUMNS)
+    return _df_dates(table.to_pandas(), ["run_ts"])
+
+
+def _curated_status(name: str) -> dict[str, Any]:
+    """Số file, số dòng, khoảng thời gian (từ footer Parquet), số run_id (nếu có cột run_id)."""
+    import pyarrow.compute as pc
+
+    from stocklake.common.hdfs import read_parquet_dir, webhdfs_fs
+
+    date_col, has_run = CURATED_TABLES[name]
+    out: dict[str, Any] = {
+        "table": name,
+        "exists": False,
+        "files": 0,
+        "rows": 0,
+        "first": None,
+        "last": None,
+        "runs": None,
+    }
+    fs = webhdfs_fs()
+    base = table_path("curated", name).rstrip("/")
+    if not fs.exists(base):
+        return out
+    out["exists"] = True
+    files = [
+        f
+        for f in sorted(fs.find(base))
+        # đường dẫn tương đối như read_parquet_dir; không cùng tiền tố thì chỉ xét tên file
+        if is_data_file(f[len(base) :] if f.startswith(base) else f.rsplit("/", 1)[-1])
+    ]
+    out["files"] = len(files)
+    if not files:
+        return out
+    rows, first, last = merge_footer_stats(_column_stats(fs, f, date_col) for f in files)
+    out.update(rows=rows, first=first, last=last)
+    if has_run and rows:
+        t = read_parquet_dir(base, columns=["run_id"], fs=fs)
+        out["runs"] = pc.count_distinct(t.column("run_id")).as_py() if t.num_rows else 0
+    return out
+
+
+@_cache_long
+def curated_status(name: str) -> dict[str, Any]:
+    """Trạng thái một bảng curated cho trang chính; không đọc dữ liệu ngoài footer + run_id."""
+    return retry_once(lambda: _curated_status(name), retry_on=_retryable_errors())

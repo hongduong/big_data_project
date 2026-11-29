@@ -131,6 +131,29 @@ def test_dashboard_imports_only_contracts_and_common():
                     assert n.startswith(allowed), f"{path}: {n}"
 
 
+def test_dashboard_imports_known_modules_only():
+    """Mọi import trong dashboard/ là thư viện chuẩn, thư viện của image dashboard, stocklake
+    (contracts/common, kiểm ở test trên) hoặc module cục bộ có thật trong dashboard/."""
+    import sys
+
+    local = {p.stem for p in DASH.glob("*.py")}
+    third_party = {"streamlit", "pandas", "pyarrow", "altair", "fsspec", "stocklake"}
+    for path in DASH.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                names = [node.module]
+            else:
+                continue
+            for n in names:
+                top = n.split(".")[0]
+                assert top in sys.stdlib_module_names or top in third_party or top in local, (
+                    f"{path}: import lạ {n}"
+                )
+                assert top not in {"pyspark", "py4j", "findspark"}, f"{path}: {n}"
+
+
 def test_intraday_month_helpers(d):
     day = date(2026, 3, 5)
     assert d.intraday_month_path("/data/clean/intraday_1m/", day) == (

@@ -1,7 +1,9 @@
-"""Khung Streamlit: cấu hình kết nối, kiểm tra HDFS, schema curated. Không import Spark."""
+"""Trang chính: danh sách trang, trạng thái dữ liệu clean/curated và benchmark, kiểm tra HDFS,
+schema curated. Không import Spark."""
 
+import bench
 import streamlit as st
-from data import summary_line, table_status, to_vn_time
+from data import CURATED_TABLES, curated_status, summary_line, table_status, to_vn_time
 
 from stocklake.common import hdfs
 from stocklake.common.config import get_settings
@@ -12,6 +14,21 @@ st.title("Stocklake - Dữ liệu chứng khoán Việt Nam")
 st.caption("Đồ án Công nghệ dữ liệu lớn: Kafka + Spark + HDFS")
 
 settings = get_settings()
+
+st.header("Các trang")
+st.markdown(
+    """
+- **Biểu đồ giá**: đường đóng cửa nhiều mã, nến + khối lượng (MA20), nến phút trong ngày (clean).
+- **Thị trường**: VN-Index, tổng khối lượng, tổng giá trị (XẤP XỈ) theo ngày (curated/market_daily).
+- **Độ rộng thị trường**: số mã tăng/giảm/đứng giá, tỷ lệ tăng/giảm, đường A/D tích luỹ.
+- **Khối ngoại**: mua/bán ròng toàn sàn + luỹ kế; top mã mua/bán ròng 5 phiên
+  (curated/symbol_daily_features).
+- **Chất lượng dữ liệu**: kết quả DQ theo lần chạy và lịch sử một kiểm tra (curated/dq_report).
+- **Mô hình**: Accuracy / F1-macro / AUC theo kịch bản rò rỉ, chênh lệch so với bản sạch
+  (curated/ml_results).
+- **Benchmark**: lưu trữ, mở rộng theo worker, độ trễ streaming, chịu lỗi (benchmarks/results).
+"""
+)
 
 st.header("Cấu hình kết nối")
 st.json(
@@ -40,6 +57,56 @@ for _kind, _label in (("daily", "Nến ngày clean"), ("intraday", "Nến phút 
         f"**{_label}**: "
         + summary_line(_s["rows"], _s["symbols"], _first, _last, _s.get("symbols_label", "mã"))
     )
+
+st.header("Trạng thái dữ liệu (lớp curated)")
+_status_rows = []
+for _name in CURATED_TABLES:
+    try:
+        _c = curated_status(_name)
+    except Exception as exc:  # HDFS chưa sẵn sàng hoặc thiếu thư viện
+        _status_rows.append({"bảng": _name, "trạng thái": f"không đọc được ({exc})"})
+        continue
+    if not _c["exists"]:
+        _state = "chưa có thư mục"
+    elif not _c["rows"]:
+        _state = "chưa có dữ liệu"
+    else:
+        _state = "có dữ liệu"
+    _status_rows.append(
+        {
+            "bảng": _name,
+            "trạng thái": _state,
+            "số file": _c["files"],
+            "số dòng": _c["rows"],
+            "từ": None if _c["first"] is None else str(_c["first"]),
+            "đến": None if _c["last"] is None else str(_c["last"]),
+            "số run_id": _c["runs"],
+        }
+    )
+st.dataframe(_status_rows, hide_index=True, width="stretch")
+st.caption(
+    "Số dòng và khoảng thời gian lấy từ footer Parquet (không đọc dữ liệu): market_daily và "
+    "symbol_daily_features theo trade_date, ml_results theo test_end, dq_report theo run_ts (UTC)."
+)
+
+st.header("Kết quả benchmark")
+_bdir = bench.results_dir()
+if _bdir is None:
+    st.info(
+        f"Không thấy thư mục kết quả benchmark (`{bench.ENV_VAR}`, mặc định `{bench.DEFAULT_DIR}`)."
+    )
+else:
+    try:
+        _heads = bench.list_bench_results()
+    except Exception as exc:
+        st.error(f"Không đọc được {_bdir}: {exc}")
+        _heads = None
+    if _heads is not None:
+        _by_suite: dict[str, int] = {}
+        for _h in _heads:
+            _by_suite[_h["suite"] or "(lỗi đọc)"] = _by_suite.get(_h["suite"] or "(lỗi đọc)", 0) + 1
+        _detail = ", ".join(f"{k}: {v}" for k, v in sorted(_by_suite.items()))
+        st.write(f"`{_bdir}`: {len(_heads)} file JSON" + (f" ({_detail})" if _detail else "") + ".")
 
 st.header("Kiểm tra HDFS")
 if st.button("Kiểm tra HDFS"):
