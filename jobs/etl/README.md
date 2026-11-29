@@ -27,6 +27,23 @@ Chủ: Hùng Dương.
   fingerprint, `build_seconds` khử trùng + đếm (tăng dần: gồm đọc tháng đổi), `write_seconds`
   phần dựng + ghi sau kế hoạch tới khi ghi xong trạng thái.
 
+## daily_raw_to_clean
+
+`raw/daily_ohlcv` -> `clean/daily_ohlcv` (phân vùng `year`), luôn dựng lại các năm được chọn.
+Giá đổi sang đồng theo `price_unit` trước khi kiểm tra.
+
+- Loại dòng (`rejected`) TRƯỚC khi chọn nguồn vci > vndirect, nên dòng vci bị loại thì dòng
+  vndirect hợp lệ cùng (symbol, trade_date) vẫn được chọn. `rejected_by_reason` theo thứ tự cố
+  định (dòng khớp nhiều lý do tính vào lý do đầu, tổng bằng `rejected`): `unknown_price_unit`,
+  `missing_required` (thiếu khoá/giá/khối lượng/available_at), `non_positive_price` (open/
+  high/low/close <= 0), `high_lt_low`.
+- Giữ dòng nhưng gắn cờ trong `dq_flags`: `close_out_of_range`, `open_out_of_range`,
+  `negative_volume`, rồi `low_gt_open_close` (low > min(open, close)) và `high_lt_open_close`
+  (high < max(open, close)), so sánh chính xác (dung sai 0). Kết quả có `flagged_rows` (số dòng
+  có >= 1 trong hai cờ mới) và `flags` = {cờ: số dòng}.
+- Đếm không thêm lượt quét: `rejected_by_reason` là một aggregation trên raw đã cache,
+  `clean_rows`/`flagged_rows`/`flags` là một aggregation trên clean đã cache.
+
 ## foreign_flow_raw_to_clean, company_profile_raw_to_clean, macro_raw_to_clean
 
 Ba bảng nhỏ, luôn dựng lại toàn bộ (không có tham số). Raw đọc theo bố cục hive (`basePath`), cột

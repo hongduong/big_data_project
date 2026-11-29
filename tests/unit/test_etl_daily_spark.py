@@ -135,19 +135,85 @@ def test_available_at_carried_from_chosen_row(spark):
 def test_dq_flags(spark):
     rows = [
         raw_row("GOOD"),
-        raw_row("NEG", o=0.0, h=10.0, low=-1.0, c=5.0),
-        raw_row("HL", h=80.0, low=90.0, o=85.0, c=85.0),
         raw_row("RNG", c=200.0),
         raw_row("VOL", vol=-5),
     ]
     r = by_key(clean(spark, rows))
-    flags = {k[0]: set(v["dq_flags"]) for k, v in r.items()}
-    assert flags["GOOD"] == set()
-    assert "non_positive_price" in flags["NEG"]
-    assert "high_lt_low" in flags["HL"]
-    assert flags["RNG"] == {"close_out_of_range"}
-    assert flags["VOL"] == {"negative_volume"}
-    assert len(r) == 5  # không bỏ dòng nào
+    flags = {k[0]: list(v["dq_flags"]) for k, v in r.items()}
+    assert flags["GOOD"] == []
+    # close 200 > high: cờ cũ (có dung sai) và cờ quan hệ OHLC mới cùng bật
+    assert flags["RNG"] == ["close_out_of_range", "high_lt_open_close"]
+    assert flags["VOL"] == ["negative_volume"]
+    assert len(r) == 3
+
+
+def test_price_rule_rejections_with_breakdown(spark):
+    from stocklake.etl.raw_to_clean.daily import count_rejected, count_rejected_by_reason
+
+    rows = [
+        raw_row("OK"),
+        raw_row("ZC", c=0.0),
+        raw_row("NO", o=-1.0),
+        raw_row("HL", h=80.0, low=90.0, o=85.0, c=85.0),
+        raw_row("ZHL", h=80.0, low=90.0, o=0.0, c=85.0),  # khớp 2 lý do -> non_positive_price
+        raw_row("UNIT", unit="usd"),
+        raw_row("MISS", d=None),
+        raw_row("NEGK", unit="kvnd", c=-0.5),  # âm sau khi đổi đơn vị
+    ]
+    df = make(spark, rows)
+    by_reason = count_rejected_by_reason(df)
+    assert by_reason == {
+        "missing_required": 1,
+        "unknown_price_unit": 1,
+        "non_positive_price": 4,
+        "high_lt_low": 1,
+    }
+    assert list(by_reason) == [
+        "unknown_price_unit",
+        "missing_required",
+        "non_positive_price",
+        "high_lt_low",
+    ]
+    assert count_rejected(df) == sum(by_reason.values()) == 7
+    assert [r["symbol"] for r in clean(spark, rows).collect()] == ["OK"]
+
+
+def test_ohlc_relation_violations_flagged_and_kept(spark):
+    from stocklake.etl.raw_to_clean.daily import summarise_clean
+
+    rows = [
+        raw_row("GOOD"),
+        raw_row("LOW", o=100.0, h=110.0, low=102.0, c=105.0),  # low > min(open, close)
+        raw_row("HIGH", o=100.0, h=103.0, low=90.0, c=105.0),  # high < max(open, close)
+        raw_row("BOTH", o=100.0, h=104.0, low=102.0, c=103.0),  # low > open
+    ]
+    out = clean(spark, rows)
+    r = by_key(out)
+    assert list(r[("GOOD", D1)]["dq_flags"]) == []
+    assert "low_gt_open_close" in r[("LOW", D1)]["dq_flags"]
+    assert "high_lt_open_close" not in r[("LOW", D1)]["dq_flags"]
+    assert "high_lt_open_close" in r[("HIGH", D1)]["dq_flags"]
+    assert "low_gt_open_close" not in r[("HIGH", D1)]["dq_flags"]
+    assert len(r) == 4  # giữ cả bốn dòng
+    # Cờ mới đứng sau cờ cũ.
+    assert list(r[("LOW", D1)]["dq_flags"]) == ["open_out_of_range", "low_gt_open_close"]
+    stats = summarise_clean(out)
+    assert stats["clean_rows"] == 4
+    assert stats["flagged_rows"] == 3
+    assert stats["flags"] == {"low_gt_open_close": 2, "high_lt_open_close": 1}
+
+
+def test_rejected_vci_falls_back_to_valid_vndirect(spark):
+    rows = [
+        raw_row("FPT", source="vci", c=0.0, ingest=9),
+        raw_row("FPT", source="vndirect", c=105.0, ingest=1),
+        raw_row("VNM", source="vci", h=80.0, low=90.0),  # high < low
+        raw_row("VNM", source="vndirect", ingest=2),
+    ]
+    r = by_key(clean(spark, rows))
+    assert len(r) == 2
+    assert r[("FPT", D1)]["source"] == "vndirect" and r[("FPT", D1)]["close"] == 105.0
+    assert r[("VNM", D1)]["source"] == "vndirect"
 
 
 def test_one_row_per_symbol_date_and_idempotent(spark):

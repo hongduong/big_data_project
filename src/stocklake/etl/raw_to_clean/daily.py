@@ -3,8 +3,18 @@
 Quyết định:
 - Giá giữ kiểu double, KHÔNG làm tròn (VCI trả giá điều chỉnh lẻ như 6489.7); nhân 1000 cho
   nguồn `kvnd` có thể sai số dấu phẩy động rất nhỏ, chấp nhận.
-- Dòng bị loại (đếm vào `rejected`): thiếu khoá/giá/khối lượng/available_at, hoặc `price_unit`
-  lạ. Dòng sai logic giá (high < low...) được giữ và gắn cờ trong `dq_flags`.
+- Dòng bị loại (đếm vào `rejected`, chi tiết ở `rejected_by_reason`), theo thứ tự lý do cố định,
+  dòng khớp nhiều lý do tính vào lý do đầu tiên nên tổng khớp `rejected`:
+  1. `unknown_price_unit`: `price_unit` lạ hoặc null;
+  2. `missing_required`: thiếu khoá/giá/khối lượng/available_at;
+  3. `non_positive_price`: open/high/low/close <= 0 (sau khi đổi sang đồng);
+  4. `high_lt_low`: high < low.
+- Loại dòng xảy ra TRƯỚC bước chọn nguồn: dòng vci bị loại thì dòng vndirect hợp lệ cùng
+  (symbol, trade_date) vẫn được chọn.
+- Dòng còn lại sai quan hệ OHLC được giữ và gắn cờ `dq_flags` (so sánh chính xác, giá nguồn):
+  `close_out_of_range`, `open_out_of_range`, `negative_volume` (đã có), rồi `low_gt_open_close`
+  (low > min(open, close)) và `high_lt_open_close` (high < max(open, close)). Kết quả có
+  `flagged_rows` (số dòng có >= 1 trong hai cờ mới) và `flags` = {cờ: số dòng}.
 - Chọn nguồn: vci > vndirect > khác; cùng nguồn lấy `ingest_ts` mới nhất.
 - Lệnh ghi giữ khoá ghi `clean.daily_ohlcv` (reader như dq/dashboard giữ khoá đọc). Bảng nhỏ nên
   luôn dựng lại các năm được chọn, không chạy tăng dần.
@@ -40,11 +50,14 @@ UNIT_FACTORS = {"vnd": 1.0, "kvnd": 1000.0}
 SOURCE_PRIORITY = ("vci", "vndirect")  # nguồn khác xếp sau cùng
 PRICE_COLS = ("open", "high", "low", "close")
 _REQUIRED = ("symbol", "trade_date", "source", "available_at", "volume", *PRICE_COLS)
-_EPS = 1e-6  # dung sai khi so sánh giá
+_EPS = 1e-6  # dung sai khi so sánh giá (chỉ cho các cờ range cũ; cờ OHLC mới so sánh chính xác)
+# Thứ tự lý do loại cố định (dòng khớp nhiều lý do tính vào lý do đầu tiên).
+REJECT_REASONS = ("unknown_price_unit", "missing_required", "non_positive_price", "high_lt_low")
+OHLC_FLAGS = ("low_gt_open_close", "high_lt_open_close")
 
 
 def _normalise(raw_df: DataFrame) -> DataFrame:
-    """Ép kiểu theo raw, đổi giá sang đồng, thêm cột `is_valid`."""
+    """Ép kiểu theo raw, đổi giá sang đồng, thêm `reject_reason` (null nếu hợp lệ) và `is_valid`."""
     from pyspark.sql import functions as F
 
     df = conform(raw_df, RAW)
@@ -54,34 +67,74 @@ def _normalise(raw_df: DataFrame) -> DataFrame:
         factor = F.when(unit == name, F.lit(value)).otherwise(factor)
     for c in (*PRICE_COLS, "raw_close"):
         df = df.withColumn(c, F.col(c) * factor)
-    valid = factor.isNotNull()
+    missing = F.lit(False)
     for c in _REQUIRED:
-        valid = valid & F.col(c).isNotNull()
-    return df.withColumn("is_valid", valid)
+        missing = missing | F.col(c).isNull()
+    o, h, low, c = (F.col(x) for x in PRICE_COLS)
+    # CASE WHEN theo đúng thứ tự REJECT_REASONS; các nhánh sau chỉ chạy khi trường đã đủ.
+    reason = (
+        # đơn vị lạ làm mọi giá thành null sau khi nhân hệ số, nên phải xét trước "thiếu trường"
+        F.when(factor.isNull(), F.lit("unknown_price_unit"))
+        .when(missing, F.lit("missing_required"))
+        .when((o <= 0) | (h <= 0) | (low <= 0) | (c <= 0), F.lit("non_positive_price"))
+        .when(h < low, F.lit("high_lt_low"))
+    )
+    df = df.withColumn("reject_reason", reason)
+    return df.withColumn("is_valid", F.col("reject_reason").isNull())
 
 
 def _flags(df: DataFrame) -> Column:
     from pyspark.sql import functions as F
 
     o, h, low, c, v = (F.col(x) for x in ("open", "high", "low", "close", "volume"))
+    # Dòng tới đây đã qua bước loại (giá > 0, high >= low) nên không còn cờ non_positive_price /
+    # high_lt_low. Cờ mới đứng sau các cờ cũ.
     checks = [
-        ("non_positive_price", (o <= 0) | (h <= 0) | (low <= 0) | (c <= 0)),
-        ("high_lt_low", h < low - _EPS),
         ("close_out_of_range", (c > h + _EPS) | (c < low - _EPS)),
         ("open_out_of_range", (o > h + _EPS) | (o < low - _EPS)),
         ("negative_volume", v < 0),
+        ("low_gt_open_close", low > F.least(o, c)),
+        ("high_lt_open_close", h < F.greatest(o, c)),
     ]
     arr = F.array(*[F.when(cond, F.lit(name)) for name, cond in checks])
     return F.filter(arr, lambda x: x.isNotNull())
 
 
+def count_rejected_by_reason(raw_df: DataFrame) -> dict[str, int]:
+    """Số dòng raw bị loại theo lý do (một aggregation duy nhất); chỉ gồm lý do có dòng."""
+    rows = _normalise(raw_df).filter("NOT is_valid").groupBy("reject_reason").count().collect()
+    counts = {r["reject_reason"]: int(r["count"]) for r in rows}
+    return {k: counts[k] for k in REJECT_REASONS if k in counts}
+
+
 def count_rejected(raw_df: DataFrame) -> int:
-    """Số dòng raw bị loại (thiếu trường bắt buộc hoặc đơn vị giá lạ)."""
-    return _normalise(raw_df).filter("NOT is_valid").count()
+    """Số dòng raw bị loại (thiếu trường bắt buộc, đơn vị giá lạ, giá <= 0 hoặc high < low)."""
+    return sum(count_rejected_by_reason(raw_df).values())
+
+
+def summarise_clean(clean_df: DataFrame) -> dict[str, Any]:
+    """Một aggregation trên clean: `clean_rows`, `flagged_rows` (>= 1 cờ OHLC mới), `flags`."""
+    from pyspark.sql import functions as F
+
+    has = {f: F.array_contains(F.col("dq_flags"), f) for f in OHLC_FLAGS}
+    any_flag = F.lit(False)
+    for cond in has.values():
+        any_flag = any_flag | cond
+    exprs = [F.count(F.lit(1)).alias("rows"), F.sum(any_flag.cast("int")).alias("flagged")]
+    exprs += [F.sum(cond.cast("int")).alias(f) for f, cond in has.items()]
+    row = clean_df.agg(*exprs).collect()[0]
+    return {
+        "clean_rows": int(row["rows"]),
+        "flagged_rows": int(row["flagged"] or 0),
+        "flags": {f: int(row[f] or 0) for f in OHLC_FLAGS},
+    }
 
 
 def clean_daily_ohlcv(raw_df: DataFrame) -> DataFrame:
-    """Raw -> clean: đổi đơn vị sang đồng, mỗi (symbol, trade_date) một dòng, gắn dq_flags.
+    """Raw -> clean: đổi đơn vị sang đồng, loại dòng không hợp lệ, mỗi (symbol, trade_date) một
+    dòng, gắn dq_flags.
+
+    Lọc `is_valid` đứng TRƯỚC bước chọn nguồn (row_number).
 
     Trả đúng các cột contract clean.daily_ohlcv rồi tới `year` (cột phân vùng).
     """
@@ -133,7 +186,7 @@ def run_daily_raw_to_clean(
     *,
     base: str = DATA_BASE,
 ) -> dict[str, Any]:
-    """Chạy job: đọc raw, ghi clean phân vùng theo year. Trả {raw_rows, clean_rows, ...}.
+    """Chạy job: đọc raw, ghi clean phân vùng theo year. Trả {raw_rows, clean_rows, rejected, ...}.
 
     Thống kê tính trước, khoá ghi `clean.daily_ohlcv` chỉ giữ quanh lệnh ghi. `lock_fs`: None ->
     khoá trên HDFS, False -> không khoá (test), hoặc một LockFs. Hết giờ chờ khoá -> TimeoutError.
@@ -144,6 +197,9 @@ def run_daily_raw_to_clean(
         "raw_rows": 0,
         "clean_rows": 0,
         "rejected": 0,
+        "rejected_by_reason": {},
+        "flagged_rows": 0,
+        "flags": dict.fromkeys(OHLC_FLAGS, 0),
         "partitions": 0,
         "lock_waited_s": 0.0,
         "lock_lost": False,
@@ -158,8 +214,9 @@ def run_daily_raw_to_clean(
             return result
         clean = clean_daily_ohlcv(raw).cache()
         try:
-            result["clean_rows"] = clean.count()
-            result["rejected"] = count_rejected(raw)
+            result.update(summarise_clean(clean))
+            result["rejected_by_reason"] = count_rejected_by_reason(raw)
+            result["rejected"] = sum(result["rejected_by_reason"].values())
             if result["clean_rows"]:
                 part = CLEAN.partition_by
                 result["partitions"] = clean.select(*part).distinct().count()
