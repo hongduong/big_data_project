@@ -1,0 +1,538 @@
+{
+  "suite": "scaleout",
+  "run_id": "scaleout-20261129T092439Z",
+  "run_ts": "2026-11-29T09:27:52+00:00",
+  "trial": true,
+  "config": {
+    "workers": [
+      1,
+      2,
+      3
+    ],
+    "warmup": 1,
+    "runs": 5,
+    "replicate": 1,
+    "shuffle_partitions": 24,
+    "scan_min_partitions": 24,
+    "aqe_coalesce_partitions": false,
+    "sink": "noop",
+    "job": "intraday_1m -> nến ngày (symbol, replica, trade_date) -> MA20 window",
+    "source": "/data/clean/intraday_1m",
+    "spark_conf": {
+      "spark.executor.memory": "3g",
+      "spark.executor.cores": "2",
+      "spark.driver.memory": "1400m",
+      "spark.cores.max": null,
+      "spark.sql.shuffle.partitions": "24",
+      "spark.sql.adaptive.enabled": null,
+      "spark.sql.adaptive.coalescePartitions.enabled": "false",
+      "spark.sql.files.minPartitionNum": "24",
+      "spark.sql.files.maxPartitionBytes": null,
+      "spark.default.parallelism": null
+    },
+    "elapsed_seconds": 192.6,
+    "trial": true
+  },
+  "env": {
+    "git_commit": "d7d70a5",
+    "git_dirty": true,
+    "spark_image": "sha256:8977beddc741",
+    "spark_version": "3.5.9",
+    "alive_workers": 3,
+    "host": "Linux 7.0.0-44-generic x86_64"
+  },
+  "rows": [
+    {
+      "case": "W=1",
+      "metric": "median_seconds",
+      "value": 4.5321,
+      "unit": "s"
+    },
+    {
+      "case": "W=1",
+      "metric": "stdev_seconds",
+      "value": 0.5007902235467462,
+      "unit": "s"
+    },
+    {
+      "case": "W=1",
+      "metric": "min_seconds",
+      "value": 4.0035,
+      "unit": "s"
+    },
+    {
+      "case": "W=1",
+      "metric": "max_seconds",
+      "value": 5.3503,
+      "unit": "s"
+    },
+    {
+      "case": "W=1",
+      "metric": "mean_seconds",
+      "value": 4.59746,
+      "unit": "s"
+    },
+    {
+      "case": "W=1",
+      "metric": "runs",
+      "value": 5.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=1",
+      "metric": "speedup",
+      "value": 1.0,
+      "unit": "x"
+    },
+    {
+      "case": "W=1",
+      "metric": "efficiency",
+      "value": 1.0,
+      "unit": "ratio"
+    },
+    {
+      "case": "W=1",
+      "metric": "warmup_seconds",
+      "value": 15.6337,
+      "unit": "s"
+    },
+    {
+      "case": "W=1",
+      "metric": "executors",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=1",
+      "metric": "app_cores",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=1",
+      "metric": "input_partitions",
+      "value": 31.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=1",
+      "metric": "input_rows",
+      "value": 26918886.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=1",
+      "metric": "output_rows",
+      "value": 300260.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=1",
+      "metric": "replicate",
+      "value": 1.0,
+      "unit": "x"
+    },
+    {
+      "case": "W=1",
+      "metric": "submit_seconds",
+      "value": 55.11901989206672,
+      "unit": "s"
+    },
+    {
+      "case": "W=1",
+      "metric": "health_wait_seconds",
+      "value": 6.953962406027131,
+      "unit": "s"
+    },
+    {
+      "case": "W=2",
+      "metric": "median_seconds",
+      "value": 2.8922,
+      "unit": "s"
+    },
+    {
+      "case": "W=2",
+      "metric": "stdev_seconds",
+      "value": 0.3972458973985761,
+      "unit": "s"
+    },
+    {
+      "case": "W=2",
+      "metric": "min_seconds",
+      "value": 2.8139,
+      "unit": "s"
+    },
+    {
+      "case": "W=2",
+      "metric": "max_seconds",
+      "value": 3.7599,
+      "unit": "s"
+    },
+    {
+      "case": "W=2",
+      "metric": "mean_seconds",
+      "value": 3.0598599999999996,
+      "unit": "s"
+    },
+    {
+      "case": "W=2",
+      "metric": "runs",
+      "value": 5.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=2",
+      "metric": "speedup",
+      "value": 1.5670078141207386,
+      "unit": "x"
+    },
+    {
+      "case": "W=2",
+      "metric": "efficiency",
+      "value": 0.7835039070603693,
+      "unit": "ratio"
+    },
+    {
+      "case": "W=2",
+      "metric": "warmup_seconds",
+      "value": 11.5269,
+      "unit": "s"
+    },
+    {
+      "case": "W=2",
+      "metric": "executors",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=2",
+      "metric": "app_cores",
+      "value": 4.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=2",
+      "metric": "input_partitions",
+      "value": 31.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=2",
+      "metric": "input_rows",
+      "value": 26918886.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=2",
+      "metric": "output_rows",
+      "value": 300260.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=2",
+      "metric": "replicate",
+      "value": 1.0,
+      "unit": "x"
+    },
+    {
+      "case": "W=2",
+      "metric": "submit_seconds",
+      "value": 42.87652215792332,
+      "unit": "s"
+    },
+    {
+      "case": "W=2",
+      "metric": "health_wait_seconds",
+      "value": 7.05031991598662,
+      "unit": "s"
+    },
+    {
+      "case": "W=3",
+      "metric": "median_seconds",
+      "value": 2.3296,
+      "unit": "s"
+    },
+    {
+      "case": "W=3",
+      "metric": "stdev_seconds",
+      "value": 0.5104347686041774,
+      "unit": "s"
+    },
+    {
+      "case": "W=3",
+      "metric": "min_seconds",
+      "value": 2.1883,
+      "unit": "s"
+    },
+    {
+      "case": "W=3",
+      "metric": "max_seconds",
+      "value": 3.4157,
+      "unit": "s"
+    },
+    {
+      "case": "W=3",
+      "metric": "mean_seconds",
+      "value": 2.54616,
+      "unit": "s"
+    },
+    {
+      "case": "W=3",
+      "metric": "runs",
+      "value": 5.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=3",
+      "metric": "speedup",
+      "value": 1.9454412774725274,
+      "unit": "x"
+    },
+    {
+      "case": "W=3",
+      "metric": "efficiency",
+      "value": 0.6484804258241758,
+      "unit": "ratio"
+    },
+    {
+      "case": "W=3",
+      "metric": "warmup_seconds",
+      "value": 10.4886,
+      "unit": "s"
+    },
+    {
+      "case": "W=3",
+      "metric": "executors",
+      "value": 3.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=3",
+      "metric": "app_cores",
+      "value": 6.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=3",
+      "metric": "input_partitions",
+      "value": 31.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=3",
+      "metric": "input_rows",
+      "value": 26918886.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=3",
+      "metric": "output_rows",
+      "value": 300260.0,
+      "unit": "count"
+    },
+    {
+      "case": "W=3",
+      "metric": "replicate",
+      "value": 1.0,
+      "unit": "x"
+    },
+    {
+      "case": "W=3",
+      "metric": "submit_seconds",
+      "value": 38.3988532719668,
+      "unit": "s"
+    },
+    {
+      "case": "W=3",
+      "metric": "health_wait_seconds",
+      "value": 7.048165070009418,
+      "unit": "s"
+    }
+  ],
+  "notes": [],
+  "details": {
+    "1": {
+      "info": {
+        "kind": "info",
+        "app_id": "app-20261129092455-0352",
+        "executors": 1,
+        "executors_waited_s": 3.0,
+        "lock_waited_s": 0.445,
+        "input_partitions": 31,
+        "replicate": 1,
+        "conf": {
+          "spark.executor.memory": "3g",
+          "spark.executor.cores": "2",
+          "spark.driver.memory": "1400m",
+          "spark.cores.max": null,
+          "spark.sql.shuffle.partitions": "24",
+          "spark.sql.adaptive.enabled": null,
+          "spark.sql.adaptive.coalescePartitions.enabled": "false",
+          "spark.sql.files.minPartitionNum": "24",
+          "spark.sql.files.maxPartitionBytes": null,
+          "spark.default.parallelism": null
+        },
+        "master": {
+          "alive_workers": 1,
+          "total_cores": 2,
+          "app_cores": 2,
+          "other_apps": []
+        }
+      },
+      "summary": {
+        "kind": "summary",
+        "input_rows": 26918886,
+        "output_rows": 300260,
+        "executors_end": 1,
+        "master_end": {
+          "alive_workers": 1,
+          "total_cores": 2,
+          "app_cores": 2,
+          "other_apps": []
+        }
+      },
+      "warmup": [
+        15.6337
+      ],
+      "measured": [
+        5.3503,
+        4.7443,
+        4.5321,
+        4.3571,
+        4.0035
+      ],
+      "run_executors": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "submit_seconds": 55.11901989206672,
+      "health_wait_seconds": 6.953962406027131
+    },
+    "2": {
+      "info": {
+        "kind": "info",
+        "app_id": "app-20261129092607-0353",
+        "executors": 2,
+        "executors_waited_s": 3.0,
+        "lock_waited_s": 0.396,
+        "input_partitions": 31,
+        "replicate": 1,
+        "conf": {
+          "spark.executor.memory": "3g",
+          "spark.executor.cores": "2",
+          "spark.driver.memory": "1400m",
+          "spark.cores.max": null,
+          "spark.sql.shuffle.partitions": "24",
+          "spark.sql.adaptive.enabled": null,
+          "spark.sql.adaptive.coalescePartitions.enabled": "false",
+          "spark.sql.files.minPartitionNum": "24",
+          "spark.sql.files.maxPartitionBytes": null,
+          "spark.default.parallelism": null
+        },
+        "master": {
+          "alive_workers": 2,
+          "total_cores": 4,
+          "app_cores": 4,
+          "other_apps": []
+        }
+      },
+      "summary": {
+        "kind": "summary",
+        "input_rows": 26918886,
+        "output_rows": 300260,
+        "executors_end": 2,
+        "master_end": {
+          "alive_workers": 2,
+          "total_cores": 4,
+          "app_cores": 4,
+          "other_apps": []
+        }
+      },
+      "warmup": [
+        11.5269
+      ],
+      "measured": [
+        3.7599,
+        2.9926,
+        2.8407,
+        2.8922,
+        2.8139
+      ],
+      "run_executors": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "submit_seconds": 42.87652215792332,
+      "health_wait_seconds": 7.05031991598662
+    },
+    "3": {
+      "info": {
+        "kind": "info",
+        "app_id": "app-20261129092706-0354",
+        "executors": 3,
+        "executors_waited_s": 3.0,
+        "lock_waited_s": 0.455,
+        "input_partitions": 31,
+        "replicate": 1,
+        "conf": {
+          "spark.executor.memory": "3g",
+          "spark.executor.cores": "2",
+          "spark.driver.memory": "1400m",
+          "spark.cores.max": null,
+          "spark.sql.shuffle.partitions": "24",
+          "spark.sql.adaptive.enabled": null,
+          "spark.sql.adaptive.coalescePartitions.enabled": "false",
+          "spark.sql.files.minPartitionNum": "24",
+          "spark.sql.files.maxPartitionBytes": null,
+          "spark.default.parallelism": null
+        },
+        "master": {
+          "alive_workers": 3,
+          "total_cores": 6,
+          "app_cores": 6,
+          "other_apps": []
+        }
+      },
+      "summary": {
+        "kind": "summary",
+        "input_rows": 26918886,
+        "output_rows": 300260,
+        "executors_end": 3,
+        "master_end": {
+          "alive_workers": 3,
+          "total_cores": 6,
+          "app_cores": 6,
+          "other_apps": []
+        }
+      },
+      "warmup": [
+        10.4886
+      ],
+      "measured": [
+        3.4157,
+        2.5824,
+        2.3296,
+        2.2148,
+        2.1883
+      ],
+      "run_executors": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "submit_seconds": 38.3988532719668,
+      "health_wait_seconds": 7.048165070009418
+    }
+  }
+}

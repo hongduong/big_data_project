@@ -1,0 +1,1551 @@
+{
+  "suite": "streaming",
+  "run_id": "streaming-20261129T092820Z",
+  "run_ts": "2026-11-29T09:36:58+00:00",
+  "trial": true,
+  "config": {
+    "rates": [
+      500,
+      2000,
+      5000,
+      10000
+    ],
+    "seconds": 60.0,
+    "trigger": "10 seconds",
+    "trigger_seconds": 10.0,
+    "group": "vn30",
+    "symbols": null,
+    "bars_per_symbol_day": 200,
+    "warmup_seconds": 5.0,
+    "starting_offsets": "earliest (topic riêng mỗi tốc độ)",
+    "hdfs_base": "/bench/streaming/streaming-20261129T092820Z",
+    "stream_conf": "spark.cores.max=2, spark.sql.shuffle.partitions=2 (STREAM_CONF của job)",
+    "latency_definition": "latency một bản ghi = commit của micro-batch chứa nó (trigger_start + triggerExecution, StreamingQueryListener) − produced_ts; phân vị nearest-rank trên toàn bộ bản ghi",
+    "trial": true
+  },
+  "env": {
+    "git_commit": "d7d70a5",
+    "git_dirty": true,
+    "spark_image": "sha256:8977beddc741",
+    "spark_version": "3.5.9",
+    "alive_workers": 3,
+    "host": "Linux 7.0.0-44-generic x86_64"
+  },
+  "rows": [
+    {
+      "case": "rate=500",
+      "metric": "latency_p50_seconds",
+      "value": 6.892,
+      "unit": "s"
+    },
+    {
+      "case": "rate=500",
+      "metric": "latency_p95_seconds",
+      "value": 11.2,
+      "unit": "s"
+    },
+    {
+      "case": "rate=500",
+      "metric": "latency_p99_seconds",
+      "value": 11.83,
+      "unit": "s"
+    },
+    {
+      "case": "rate=500",
+      "metric": "latency_max_seconds",
+      "value": 12.116,
+      "unit": "s"
+    },
+    {
+      "case": "rate=500",
+      "metric": "latency_mean_seconds",
+      "value": 6.702,
+      "unit": "s"
+    },
+    {
+      "case": "rate=500",
+      "metric": "target_rate",
+      "value": 500.0,
+      "unit": "msg/s"
+    },
+    {
+      "case": "rate=500",
+      "metric": "achieved_rate",
+      "value": 500.0,
+      "unit": "msg/s"
+    },
+    {
+      "case": "rate=500",
+      "metric": "sent",
+      "value": 30000.0,
+      "unit": "messages"
+    },
+    {
+      "case": "rate=500",
+      "metric": "records",
+      "value": 30000.0,
+      "unit": "records"
+    },
+    {
+      "case": "rate=500",
+      "metric": "records_total",
+      "value": 30000.0,
+      "unit": "records"
+    },
+    {
+      "case": "rate=500",
+      "metric": "unmatched_records",
+      "value": 0.0,
+      "unit": "records"
+    },
+    {
+      "case": "rate=500",
+      "metric": "micro_batches",
+      "value": 7.0,
+      "unit": "batches"
+    },
+    {
+      "case": "rate=500",
+      "metric": "batch_duration_median_seconds",
+      "value": 1.711,
+      "unit": "s"
+    },
+    {
+      "case": "rate=500",
+      "metric": "batch_duration_max_seconds",
+      "value": 5.362,
+      "unit": "s"
+    },
+    {
+      "case": "rate=500",
+      "metric": "trigger_interval_seconds",
+      "value": 10.0,
+      "unit": "s"
+    },
+    {
+      "case": "rate=500",
+      "metric": "drain_seconds",
+      "value": 9.2,
+      "unit": "s"
+    },
+    {
+      "case": "rate=500",
+      "metric": "output_bytes",
+      "value": 1089133.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "latency_p50_seconds",
+      "value": 7.387,
+      "unit": "s"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "latency_p95_seconds",
+      "value": 11.664,
+      "unit": "s"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "latency_p99_seconds",
+      "value": 13.314,
+      "unit": "s"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "latency_max_seconds",
+      "value": 14.007,
+      "unit": "s"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "latency_mean_seconds",
+      "value": 7.124,
+      "unit": "s"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "target_rate",
+      "value": 2000.0,
+      "unit": "msg/s"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "achieved_rate",
+      "value": 2000.0,
+      "unit": "msg/s"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "sent",
+      "value": 120000.0,
+      "unit": "messages"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "records",
+      "value": 120000.0,
+      "unit": "records"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "records_total",
+      "value": 120000.0,
+      "unit": "records"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "unmatched_records",
+      "value": 0.0,
+      "unit": "records"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "micro_batches",
+      "value": 7.0,
+      "unit": "batches"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "batch_duration_median_seconds",
+      "value": 1.439,
+      "unit": "s"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "batch_duration_max_seconds",
+      "value": 7.117,
+      "unit": "s"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "trigger_interval_seconds",
+      "value": 10.0,
+      "unit": "s"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "drain_seconds",
+      "value": 9.2,
+      "unit": "s"
+    },
+    {
+      "case": "rate=2000",
+      "metric": "output_bytes",
+      "value": 3607017.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "latency_p50_seconds",
+      "value": 7.737,
+      "unit": "s"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "latency_p95_seconds",
+      "value": 12.632,
+      "unit": "s"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "latency_p99_seconds",
+      "value": 14.034,
+      "unit": "s"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "latency_max_seconds",
+      "value": 15.101,
+      "unit": "s"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "latency_mean_seconds",
+      "value": 7.499,
+      "unit": "s"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "target_rate",
+      "value": 5000.0,
+      "unit": "msg/s"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "achieved_rate",
+      "value": 5000.0,
+      "unit": "msg/s"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "sent",
+      "value": 300000.0,
+      "unit": "messages"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "records",
+      "value": 300000.0,
+      "unit": "records"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "records_total",
+      "value": 300000.0,
+      "unit": "records"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "unmatched_records",
+      "value": 0.0,
+      "unit": "records"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "micro_batches",
+      "value": 7.0,
+      "unit": "batches"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "batch_duration_median_seconds",
+      "value": 1.719,
+      "unit": "s"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "batch_duration_max_seconds",
+      "value": 8.941,
+      "unit": "s"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "trigger_interval_seconds",
+      "value": 10.0,
+      "unit": "s"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "drain_seconds",
+      "value": 9.2,
+      "unit": "s"
+    },
+    {
+      "case": "rate=5000",
+      "metric": "output_bytes",
+      "value": 7540081.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "latency_p50_seconds",
+      "value": 7.855,
+      "unit": "s"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "latency_p95_seconds",
+      "value": 12.176,
+      "unit": "s"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "latency_p99_seconds",
+      "value": 13.607,
+      "unit": "s"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "latency_max_seconds",
+      "value": 14.158,
+      "unit": "s"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "latency_mean_seconds",
+      "value": 7.72,
+      "unit": "s"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "target_rate",
+      "value": 10000.0,
+      "unit": "msg/s"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "achieved_rate",
+      "value": 9833.5,
+      "unit": "msg/s"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "sent",
+      "value": 600000.0,
+      "unit": "messages"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "records",
+      "value": 600000.0,
+      "unit": "records"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "records_total",
+      "value": 600000.0,
+      "unit": "records"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "unmatched_records",
+      "value": 0.0,
+      "unit": "records"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "micro_batches",
+      "value": 7.0,
+      "unit": "batches"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "batch_duration_median_seconds",
+      "value": 2.312,
+      "unit": "s"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "batch_duration_max_seconds",
+      "value": 7.922,
+      "unit": "s"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "trigger_interval_seconds",
+      "value": 10.0,
+      "unit": "s"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "drain_seconds",
+      "value": 6.2,
+      "unit": "s"
+    },
+    {
+      "case": "rate=10000",
+      "metric": "output_bytes",
+      "value": 13607931.0,
+      "unit": "bytes"
+    }
+  ],
+  "notes": [],
+  "details": {
+    "rate=500": {
+      "case": "rate=500",
+      "topic": "bench-streaming-20261129T092820Z-r500",
+      "paths": {
+        "base": "/bench/streaming/streaming-20261129T092820Z/rate=500",
+        "output": "/bench/streaming/streaming-20261129T092820Z/rate=500/out",
+        "checkpoint": "/bench/streaming/streaming-20261129T092820Z/rate=500/chk",
+        "topic": "bench-streaming-20261129T092820Z-r500",
+        "metrics_dir": "/tmp/stocklake-bench/streaming-20261129T092820Z/rate=500",
+        "metrics_file": "/tmp/stocklake-bench/streaming-20261129T092820Z/rate=500/metrics_1.jsonl"
+      },
+      "replay_run_id": "streaming-20261129T092820Z-r500",
+      "planned_messages": 30000,
+      "replay_days": 6,
+      "target_rate": 500,
+      "trigger": "10 seconds",
+      "trigger_seconds": 10.0,
+      "stream_log": "/tmp/stocklake-stream-r500-4x98n1rs.log",
+      "replay_log": "/tmp/stocklake-replay-r500-_xps3wlv.log",
+      "ready_seconds": 12.7,
+      "replay": {
+        "run_id": "streaming-20261129T092820Z-r500",
+        "sent": 30000,
+        "delivered": 30000,
+        "failed": 0,
+        "seconds": 60.001,
+        "first_bar_ts": 1795054500000,
+        "last_bar_ts": 1795672980000,
+        "days": 5,
+        "symbols": 30,
+        "target_rate": 500.0,
+        "achieved_rate": 500.0,
+        "read_seconds": 0.888,
+        "months": 1
+      },
+      "sent": 30000,
+      "achieved_rate": 500.0,
+      "drained": true,
+      "drain_seconds": 9.2,
+      "stop": {
+        "clean": true,
+        "exit_code": 0
+      },
+      "job_summary": {
+        "query": "intraday_to_raw",
+        "batches": 8,
+        "input_rows": 30000
+      },
+      "micro_batches": 7,
+      "batch_median_s": 1.711,
+      "batch_max_s": 5.362,
+      "metrics": [
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1f3f08f6-5320-4066-b66b-fdc2b905f946",
+          "batch_id": 0,
+          "num_input_rows": 0,
+          "input_rows_per_second": 0.0,
+          "processed_rows_per_second": 0.0,
+          "trigger_start": "2026-11-29T09:28:28.979Z",
+          "trigger_start_ms": 1795944508979,
+          "trigger_execution_ms": 5311,
+          "commit_ms": 1795944514290,
+          "parsed_rows": 0,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 0
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1f3f08f6-5320-4066-b66b-fdc2b905f946",
+          "batch_id": 1,
+          "num_input_rows": 3335,
+          "input_rows_per_second": 333.5,
+          "processed_rows_per_second": 621.9694143976128,
+          "trigger_start": "2026-11-29T09:28:50.000Z",
+          "trigger_start_ms": 1795944530000,
+          "trigger_execution_ms": 5362,
+          "commit_ms": 1795944535362,
+          "parsed_rows": 3335,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 3335
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1f3f08f6-5320-4066-b66b-fdc2b905f946",
+          "batch_id": 2,
+          "num_input_rows": 5002,
+          "input_rows_per_second": 500.2,
+          "processed_rows_per_second": 2363.894139886578,
+          "trigger_start": "2026-11-29T09:29:00.000Z",
+          "trigger_start_ms": 1795944540000,
+          "trigger_execution_ms": 2116,
+          "commit_ms": 1795944542116,
+          "parsed_rows": 5002,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 8337
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1f3f08f6-5320-4066-b66b-fdc2b905f946",
+          "batch_id": 3,
+          "num_input_rows": 4998,
+          "input_rows_per_second": 499.8,
+          "processed_rows_per_second": 2921.0987726475746,
+          "trigger_start": "2026-11-29T09:29:10.000Z",
+          "trigger_start_ms": 1795944550000,
+          "trigger_execution_ms": 1711,
+          "commit_ms": 1795944551711,
+          "parsed_rows": 4998,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 13335
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1f3f08f6-5320-4066-b66b-fdc2b905f946",
+          "batch_id": 4,
+          "num_input_rows": 5002,
+          "input_rows_per_second": 500.2,
+          "processed_rows_per_second": 6947.222222222223,
+          "trigger_start": "2026-11-29T09:29:20.000Z",
+          "trigger_start_ms": 1795944560000,
+          "trigger_execution_ms": 720,
+          "commit_ms": 1795944560720,
+          "parsed_rows": 5002,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 18337
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1f3f08f6-5320-4066-b66b-fdc2b905f946",
+          "batch_id": 5,
+          "num_input_rows": 4997,
+          "input_rows_per_second": 499.6500349965004,
+          "processed_rows_per_second": 6969.31659693166,
+          "trigger_start": "2026-11-29T09:29:30.001Z",
+          "trigger_start_ms": 1795944570001,
+          "trigger_execution_ms": 717,
+          "commit_ms": 1795944570718,
+          "parsed_rows": 4997,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 23334
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1f3f08f6-5320-4066-b66b-fdc2b905f946",
+          "batch_id": 6,
+          "num_input_rows": 5001,
+          "input_rows_per_second": 500.1500150015001,
+          "processed_rows_per_second": 6917.01244813278,
+          "trigger_start": "2026-11-29T09:29:40.000Z",
+          "trigger_start_ms": 1795944580000,
+          "trigger_execution_ms": 723,
+          "commit_ms": 1795944580723,
+          "parsed_rows": 5001,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 28335
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1f3f08f6-5320-4066-b66b-fdc2b905f946",
+          "batch_id": 7,
+          "num_input_rows": 1665,
+          "input_rows_per_second": 166.5,
+          "processed_rows_per_second": 857.8052550231839,
+          "trigger_start": "2026-11-29T09:29:50.000Z",
+          "trigger_start_ms": 1795944590000,
+          "trigger_execution_ms": 1941,
+          "commit_ms": 1795944591941,
+          "parsed_rows": 1665,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 30000
+        }
+      ],
+      "latency": {
+        "records": 30000,
+        "p50": 6.892,
+        "p95": 11.2,
+        "p99": 11.83,
+        "max": 12.116,
+        "min": 0.718,
+        "mean": 6.702
+      },
+      "records": 30000,
+      "records_total": 30000,
+      "unmatched_records": 0,
+      "latency_job": {
+        "job": "stream_latency",
+        "run_id": "streaming-20261129T092820Z-r500",
+        "output": "/bench/streaming/streaming-20261129T092820Z/rate=500/out",
+        "raw_total": 30000,
+        "raw_distinct": 30000,
+        "matched_records": 30000,
+        "unmatched_records": 0,
+        "rows_by_commit_source": {
+          "listener-by-time": 30000
+        },
+        "offset_log_batches": 0,
+        "metrics_lines": 8,
+        "window": null,
+        "batches": [
+          {
+            "batch_ts_ms": 1795944530005,
+            "batch_id": 1,
+            "rows": 3335,
+            "min_produced_ms": 1795944523330,
+            "max_produced_ms": 1795944529998,
+            "commit_ms": 1795944535362,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944540006,
+            "batch_id": 2,
+            "rows": 5002,
+            "min_produced_ms": 1795944530000,
+            "max_produced_ms": 1795944540002,
+            "commit_ms": 1795944542116,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944550005,
+            "batch_id": 3,
+            "rows": 4998,
+            "min_produced_ms": 1795944540004,
+            "max_produced_ms": 1795944549998,
+            "commit_ms": 1795944551711,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944560005,
+            "batch_id": 4,
+            "rows": 5002,
+            "min_produced_ms": 1795944550000,
+            "max_produced_ms": 1795944560002,
+            "commit_ms": 1795944560720,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944570005,
+            "batch_id": 5,
+            "rows": 4997,
+            "min_produced_ms": 1795944560004,
+            "max_produced_ms": 1795944569996,
+            "commit_ms": 1795944570718,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944580005,
+            "batch_id": 6,
+            "rows": 5001,
+            "min_produced_ms": 1795944569999,
+            "max_produced_ms": 1795944579998,
+            "commit_ms": 1795944580723,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944590005,
+            "batch_id": 7,
+            "rows": 1665,
+            "min_produced_ms": 1795944580000,
+            "max_produced_ms": 1795944583328,
+            "commit_ms": 1795944591941,
+            "commit_source": "listener-by-time"
+          }
+        ]
+      },
+      "output_bytes": 1089133,
+      "base_bytes": 1499986
+    },
+    "rate=2000": {
+      "case": "rate=2000",
+      "topic": "bench-streaming-20261129T092820Z-r2000",
+      "paths": {
+        "base": "/bench/streaming/streaming-20261129T092820Z/rate=2000",
+        "output": "/bench/streaming/streaming-20261129T092820Z/rate=2000/out",
+        "checkpoint": "/bench/streaming/streaming-20261129T092820Z/rate=2000/chk",
+        "topic": "bench-streaming-20261129T092820Z-r2000",
+        "metrics_dir": "/tmp/stocklake-bench/streaming-20261129T092820Z/rate=2000",
+        "metrics_file": "/tmp/stocklake-bench/streaming-20261129T092820Z/rate=2000/metrics_1.jsonl"
+      },
+      "replay_run_id": "streaming-20261129T092820Z-r2000",
+      "planned_messages": 120000,
+      "replay_days": 21,
+      "target_rate": 2000,
+      "trigger": "10 seconds",
+      "trigger_seconds": 10.0,
+      "stream_log": "/tmp/stocklake-stream-r2000-cj1c0to4.log",
+      "replay_log": "/tmp/stocklake-replay-r2000-oiwa_mol.log",
+      "ready_seconds": 12.6,
+      "replay": {
+        "run_id": "streaming-20261129T092820Z-r2000",
+        "sent": 120000,
+        "delivered": 120000,
+        "failed": 0,
+        "seconds": 60.001,
+        "first_bar_ts": 1793240100000,
+        "last_bar_ts": 1795578000000,
+        "days": 19,
+        "symbols": 30,
+        "target_rate": 2000.0,
+        "achieved_rate": 2000.0,
+        "read_seconds": 1.913,
+        "months": 2
+      },
+      "sent": 120000,
+      "achieved_rate": 2000.0,
+      "drained": true,
+      "drain_seconds": 9.2,
+      "stop": {
+        "clean": true,
+        "exit_code": 0
+      },
+      "job_summary": {
+        "query": "intraday_to_raw",
+        "batches": 8,
+        "input_rows": 120000
+      },
+      "micro_batches": 7,
+      "batch_median_s": 1.439,
+      "batch_max_s": 7.117,
+      "metrics": [
+        {
+          "query": "intraday_to_raw",
+          "run_id": "68ed63c5-a623-4995-977c-eb4f961a4f8b",
+          "batch_id": 0,
+          "num_input_rows": 0,
+          "input_rows_per_second": 0.0,
+          "processed_rows_per_second": 0.0,
+          "trigger_start": "2026-11-29T09:30:38.216Z",
+          "trigger_start_ms": 1795944638216,
+          "trigger_execution_ms": 5419,
+          "commit_ms": 1795944643635,
+          "parsed_rows": 0,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 0
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "68ed63c5-a623-4995-977c-eb4f961a4f8b",
+          "batch_id": 1,
+          "num_input_rows": 13782,
+          "input_rows_per_second": 1378.2,
+          "processed_rows_per_second": 1936.4900941407896,
+          "trigger_start": "2026-11-29T09:31:00.000Z",
+          "trigger_start_ms": 1795944660000,
+          "trigger_execution_ms": 7117,
+          "commit_ms": 1795944667117,
+          "parsed_rows": 13782,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 13782
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "68ed63c5-a623-4995-977c-eb4f961a4f8b",
+          "batch_id": 2,
+          "num_input_rows": 20002,
+          "input_rows_per_second": 2000.2,
+          "processed_rows_per_second": 10347.646145887222,
+          "trigger_start": "2026-11-29T09:31:10.000Z",
+          "trigger_start_ms": 1795944670000,
+          "trigger_execution_ms": 1933,
+          "commit_ms": 1795944671933,
+          "parsed_rows": 20002,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 33784
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "68ed63c5-a623-4995-977c-eb4f961a4f8b",
+          "batch_id": 3,
+          "num_input_rows": 19998,
+          "input_rows_per_second": 1999.6000399960005,
+          "processed_rows_per_second": 13897.150799166087,
+          "trigger_start": "2026-11-29T09:31:20.001Z",
+          "trigger_start_ms": 1795944680001,
+          "trigger_execution_ms": 1439,
+          "commit_ms": 1795944681440,
+          "parsed_rows": 19998,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 53782
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "68ed63c5-a623-4995-977c-eb4f961a4f8b",
+          "batch_id": 4,
+          "num_input_rows": 19997,
+          "input_rows_per_second": 1999.899989999,
+          "processed_rows_per_second": 14102.25669957687,
+          "trigger_start": "2026-11-29T09:31:30.000Z",
+          "trigger_start_ms": 1795944690000,
+          "trigger_execution_ms": 1418,
+          "commit_ms": 1795944691418,
+          "parsed_rows": 19997,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 73779
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "68ed63c5-a623-4995-977c-eb4f961a4f8b",
+          "batch_id": 5,
+          "num_input_rows": 20001,
+          "input_rows_per_second": 2000.1,
+          "processed_rows_per_second": 16570.836785418393,
+          "trigger_start": "2026-11-29T09:31:40.000Z",
+          "trigger_start_ms": 1795944700000,
+          "trigger_execution_ms": 1207,
+          "commit_ms": 1795944701207,
+          "parsed_rows": 20001,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 93780
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "68ed63c5-a623-4995-977c-eb4f961a4f8b",
+          "batch_id": 6,
+          "num_input_rows": 19999,
+          "input_rows_per_second": 1999.9,
+          "processed_rows_per_second": 16487.22176422094,
+          "trigger_start": "2026-11-29T09:31:50.000Z",
+          "trigger_start_ms": 1795944710000,
+          "trigger_execution_ms": 1213,
+          "commit_ms": 1795944711213,
+          "parsed_rows": 19999,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 113779
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "68ed63c5-a623-4995-977c-eb4f961a4f8b",
+          "batch_id": 7,
+          "num_input_rows": 6221,
+          "input_rows_per_second": 622.1,
+          "processed_rows_per_second": 3030.199707744764,
+          "trigger_start": "2026-11-29T09:32:00.000Z",
+          "trigger_start_ms": 1795944720000,
+          "trigger_execution_ms": 2053,
+          "commit_ms": 1795944722053,
+          "parsed_rows": 6221,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 120000
+        }
+      ],
+      "latency": {
+        "records": 120000,
+        "p50": 7.387,
+        "p95": 11.664,
+        "p99": 13.314,
+        "max": 14.007,
+        "min": 1.205,
+        "mean": 7.124
+      },
+      "records": 120000,
+      "records_total": 120000,
+      "unmatched_records": 0,
+      "latency_job": {
+        "job": "stream_latency",
+        "run_id": "streaming-20261129T092820Z-r2000",
+        "output": "/bench/streaming/streaming-20261129T092820Z/rate=2000/out",
+        "raw_total": 120000,
+        "raw_distinct": 120000,
+        "matched_records": 120000,
+        "unmatched_records": 0,
+        "rows_by_commit_source": {
+          "listener-by-time": 120000
+        },
+        "offset_log_batches": 0,
+        "metrics_lines": 8,
+        "window": null,
+        "batches": [
+          {
+            "batch_ts_ms": 1795944660007,
+            "batch_id": 1,
+            "rows": 13782,
+            "min_produced_ms": 1795944653110,
+            "max_produced_ms": 1795944660001,
+            "commit_ms": 1795944667117,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944670006,
+            "batch_id": 2,
+            "rows": 20002,
+            "min_produced_ms": 1795944659999,
+            "max_produced_ms": 1795944670002,
+            "commit_ms": 1795944671933,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944680006,
+            "batch_id": 3,
+            "rows": 19998,
+            "min_produced_ms": 1795944670003,
+            "max_produced_ms": 1795944680004,
+            "commit_ms": 1795944681440,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944690005,
+            "batch_id": 4,
+            "rows": 19997,
+            "min_produced_ms": 1795944680000,
+            "max_produced_ms": 1795944690000,
+            "commit_ms": 1795944691418,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944700005,
+            "batch_id": 5,
+            "rows": 20001,
+            "min_produced_ms": 1795944690000,
+            "max_produced_ms": 1795944700002,
+            "commit_ms": 1795944701207,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944710005,
+            "batch_id": 6,
+            "rows": 19999,
+            "min_produced_ms": 1795944700000,
+            "max_produced_ms": 1795944710000,
+            "commit_ms": 1795944711213,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944720005,
+            "batch_id": 7,
+            "rows": 6221,
+            "min_produced_ms": 1795944709999,
+            "max_produced_ms": 1795944713110,
+            "commit_ms": 1795944722053,
+            "commit_source": "listener-by-time"
+          }
+        ]
+      },
+      "output_bytes": 3607017,
+      "base_bytes": 5131754
+    },
+    "rate=5000": {
+      "case": "rate=5000",
+      "topic": "bench-streaming-20261129T092820Z-r5000",
+      "paths": {
+        "base": "/bench/streaming/streaming-20261129T092820Z/rate=5000",
+        "output": "/bench/streaming/streaming-20261129T092820Z/rate=5000/out",
+        "checkpoint": "/bench/streaming/streaming-20261129T092820Z/rate=5000/chk",
+        "topic": "bench-streaming-20261129T092820Z-r5000",
+        "metrics_dir": "/tmp/stocklake-bench/streaming-20261129T092820Z/rate=5000",
+        "metrics_file": "/tmp/stocklake-bench/streaming-20261129T092820Z/rate=5000/metrics_1.jsonl"
+      },
+      "replay_run_id": "streaming-20261129T092820Z-r5000",
+      "planned_messages": 300000,
+      "replay_days": 51,
+      "target_rate": 5000,
+      "trigger": "10 seconds",
+      "trigger_seconds": 10.0,
+      "stream_log": "/tmp/stocklake-stream-r5000-ni8va6xn.log",
+      "replay_log": "/tmp/stocklake-replay-r5000-msbyt_mf.log",
+      "ready_seconds": 12.6,
+      "replay": {
+        "run_id": "streaming-20261129T092820Z-r5000",
+        "sent": 300000,
+        "delivered": 300000,
+        "failed": 0,
+        "seconds": 60.001,
+        "first_bar_ts": 1789611300000,
+        "last_bar_ts": 1795144980000,
+        "days": 47,
+        "symbols": 30,
+        "target_rate": 5000.0,
+        "achieved_rate": 5000.0,
+        "read_seconds": 3.489,
+        "months": 3
+      },
+      "sent": 300000,
+      "achieved_rate": 5000.0,
+      "drained": true,
+      "drain_seconds": 9.2,
+      "stop": {
+        "clean": true,
+        "exit_code": 0
+      },
+      "job_summary": {
+        "query": "intraday_to_raw",
+        "batches": 8,
+        "input_rows": 300000
+      },
+      "micro_batches": 7,
+      "batch_median_s": 1.719,
+      "batch_max_s": 8.941,
+      "metrics": [
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1328bf0d-1887-4ec0-9bec-ba0df0197a12",
+          "batch_id": 0,
+          "num_input_rows": 0,
+          "input_rows_per_second": 0.0,
+          "processed_rows_per_second": 0.0,
+          "trigger_start": "2026-11-29T09:32:48.347Z",
+          "trigger_start_ms": 1795944768347,
+          "trigger_execution_ms": 4898,
+          "commit_ms": 1795944773245,
+          "parsed_rows": 0,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 0
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1328bf0d-1887-4ec0-9bec-ba0df0197a12",
+          "batch_id": 1,
+          "num_input_rows": 30807,
+          "input_rows_per_second": 3081.008100810081,
+          "processed_rows_per_second": 3445.587741863326,
+          "trigger_start": "2026-11-29T09:33:10.000Z",
+          "trigger_start_ms": 1795944790000,
+          "trigger_execution_ms": 8941,
+          "commit_ms": 1795944798941,
+          "parsed_rows": 30807,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 30807
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1328bf0d-1887-4ec0-9bec-ba0df0197a12",
+          "batch_id": 2,
+          "num_input_rows": 50002,
+          "input_rows_per_second": 5000.2,
+          "processed_rows_per_second": 14961.699581089168,
+          "trigger_start": "2026-11-29T09:33:20.000Z",
+          "trigger_start_ms": 1795944800000,
+          "trigger_execution_ms": 3342,
+          "commit_ms": 1795944803342,
+          "parsed_rows": 50002,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 80809
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1328bf0d-1887-4ec0-9bec-ba0df0197a12",
+          "batch_id": 3,
+          "num_input_rows": 49998,
+          "input_rows_per_second": 4999.300069993001,
+          "processed_rows_per_second": 29085.514834205933,
+          "trigger_start": "2026-11-29T09:33:30.001Z",
+          "trigger_start_ms": 1795944810001,
+          "trigger_execution_ms": 1719,
+          "commit_ms": 1795944811720,
+          "parsed_rows": 49998,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 130807
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1328bf0d-1887-4ec0-9bec-ba0df0197a12",
+          "batch_id": 4,
+          "num_input_rows": 49991,
+          "input_rows_per_second": 4999.599959996,
+          "processed_rows_per_second": 44161.660777385165,
+          "trigger_start": "2026-11-29T09:33:40.000Z",
+          "trigger_start_ms": 1795944820000,
+          "trigger_execution_ms": 1132,
+          "commit_ms": 1795944821132,
+          "parsed_rows": 49991,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 180798
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1328bf0d-1887-4ec0-9bec-ba0df0197a12",
+          "batch_id": 5,
+          "num_input_rows": 49994,
+          "input_rows_per_second": 4999.4,
+          "processed_rows_per_second": 36787.343635025754,
+          "trigger_start": "2026-11-29T09:33:50.000Z",
+          "trigger_start_ms": 1795944830000,
+          "trigger_execution_ms": 1359,
+          "commit_ms": 1795944831359,
+          "parsed_rows": 49994,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 230792
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1328bf0d-1887-4ec0-9bec-ba0df0197a12",
+          "batch_id": 6,
+          "num_input_rows": 50011,
+          "input_rows_per_second": 5000.599940006,
+          "processed_rows_per_second": 44062.555066079294,
+          "trigger_start": "2026-11-29T09:34:00.001Z",
+          "trigger_start_ms": 1795944840001,
+          "trigger_execution_ms": 1135,
+          "commit_ms": 1795944841136,
+          "parsed_rows": 50011,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 280803
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "1328bf0d-1887-4ec0-9bec-ba0df0197a12",
+          "batch_id": 7,
+          "num_input_rows": 19197,
+          "input_rows_per_second": 1919.8919891989199,
+          "processed_rows_per_second": 8678.571428571428,
+          "trigger_start": "2026-11-29T09:34:10.000Z",
+          "trigger_start_ms": 1795944850000,
+          "trigger_execution_ms": 2212,
+          "commit_ms": 1795944852212,
+          "parsed_rows": 19197,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 300000
+        }
+      ],
+      "latency": {
+        "records": 300000,
+        "p50": 7.737,
+        "p95": 12.632,
+        "p99": 14.034,
+        "max": 15.101,
+        "min": 1.133,
+        "mean": 7.499
+      },
+      "records": 300000,
+      "records_total": 300000,
+      "unmatched_records": 0,
+      "latency_job": {
+        "job": "stream_latency",
+        "run_id": "streaming-20261129T092820Z-r5000",
+        "output": "/bench/streaming/streaming-20261129T092820Z/rate=5000/out",
+        "raw_total": 300000,
+        "raw_distinct": 300000,
+        "matched_records": 300000,
+        "unmatched_records": 0,
+        "rows_by_commit_source": {
+          "listener-by-time": 300000
+        },
+        "offset_log_batches": 0,
+        "metrics_lines": 8,
+        "window": null,
+        "batches": [
+          {
+            "batch_ts_ms": 1795944790006,
+            "batch_id": 1,
+            "rows": 30807,
+            "min_produced_ms": 1795944783840,
+            "max_produced_ms": 1795944790002,
+            "commit_ms": 1795944798941,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944800005,
+            "batch_id": 2,
+            "rows": 50002,
+            "min_produced_ms": 1795944789999,
+            "max_produced_ms": 1795944800003,
+            "commit_ms": 1795944803342,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944810006,
+            "batch_id": 3,
+            "rows": 49998,
+            "min_produced_ms": 1795944799999,
+            "max_produced_ms": 1795944810004,
+            "commit_ms": 1795944811720,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944820003,
+            "batch_id": 4,
+            "rows": 49991,
+            "min_produced_ms": 1795944810000,
+            "max_produced_ms": 1795944819999,
+            "commit_ms": 1795944821132,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944830003,
+            "batch_id": 5,
+            "rows": 49994,
+            "min_produced_ms": 1795944820000,
+            "max_produced_ms": 1795944830002,
+            "commit_ms": 1795944831359,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944840005,
+            "batch_id": 6,
+            "rows": 50011,
+            "min_produced_ms": 1795944829998,
+            "max_produced_ms": 1795944840002,
+            "commit_ms": 1795944841136,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944850005,
+            "batch_id": 7,
+            "rows": 19197,
+            "min_produced_ms": 1795944840000,
+            "max_produced_ms": 1795944843840,
+            "commit_ms": 1795944852212,
+            "commit_source": "listener-by-time"
+          }
+        ]
+      },
+      "output_bytes": 7540081,
+      "base_bytes": 11234471
+    },
+    "rate=10000": {
+      "case": "rate=10000",
+      "topic": "bench-streaming-20261129T092820Z-r10000",
+      "paths": {
+        "base": "/bench/streaming/streaming-20261129T092820Z/rate=10000",
+        "output": "/bench/streaming/streaming-20261129T092820Z/rate=10000/out",
+        "checkpoint": "/bench/streaming/streaming-20261129T092820Z/rate=10000/chk",
+        "topic": "bench-streaming-20261129T092820Z-r10000",
+        "metrics_dir": "/tmp/stocklake-bench/streaming-20261129T092820Z/rate=10000",
+        "metrics_file": "/tmp/stocklake-bench/streaming-20261129T092820Z/rate=10000/metrics_1.jsonl"
+      },
+      "replay_run_id": "streaming-20261129T092820Z-r10000",
+      "planned_messages": 600000,
+      "replay_days": 101,
+      "target_rate": 10000,
+      "trigger": "10 seconds",
+      "trigger_seconds": 10.0,
+      "stream_log": "/tmp/stocklake-stream-r10000-lr0kv0il.log",
+      "replay_log": "/tmp/stocklake-replay-r10000-rj32f3c1.log",
+      "ready_seconds": 12.7,
+      "replay": {
+        "run_id": "streaming-20261129T092820Z-r10000",
+        "sent": 600000,
+        "delivered": 600000,
+        "failed": 0,
+        "seconds": 61.017,
+        "first_bar_ts": 1783304100000,
+        "last_bar_ts": 1794813360000,
+        "days": 93,
+        "symbols": 30,
+        "target_rate": 10000.0,
+        "achieved_rate": 9833.5,
+        "read_seconds": 5.96,
+        "months": 5
+      },
+      "sent": 600000,
+      "achieved_rate": 9833.5,
+      "drained": true,
+      "drain_seconds": 6.2,
+      "stop": {
+        "clean": true,
+        "exit_code": 0
+      },
+      "job_summary": {
+        "query": "intraday_to_raw",
+        "batches": 8,
+        "input_rows": 600000
+      },
+      "micro_batches": 7,
+      "batch_median_s": 2.312,
+      "batch_max_s": 7.922,
+      "metrics": [
+        {
+          "query": "intraday_to_raw",
+          "run_id": "33c75f05-95d4-479e-9266-b0c9ba2b41e1",
+          "batch_id": 0,
+          "num_input_rows": 0,
+          "input_rows_per_second": 0.0,
+          "processed_rows_per_second": 0.0,
+          "trigger_start": "2026-11-29T09:34:59.068Z",
+          "trigger_start_ms": 1795944899068,
+          "trigger_execution_ms": 5441,
+          "commit_ms": 1795944904509,
+          "parsed_rows": 0,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 0
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "33c75f05-95d4-479e-9266-b0c9ba2b41e1",
+          "batch_id": 1,
+          "num_input_rows": 19182,
+          "input_rows_per_second": 1918.2,
+          "processed_rows_per_second": 2421.358242867963,
+          "trigger_start": "2026-11-29T09:35:20.000Z",
+          "trigger_start_ms": 1795944920000,
+          "trigger_execution_ms": 7922,
+          "commit_ms": 1795944927922,
+          "parsed_rows": 19182,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 19182
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "33c75f05-95d4-479e-9266-b0c9ba2b41e1",
+          "batch_id": 2,
+          "num_input_rows": 100501,
+          "input_rows_per_second": 10050.1,
+          "processed_rows_per_second": 24158.89423076923,
+          "trigger_start": "2026-11-29T09:35:30.000Z",
+          "trigger_start_ms": 1795944930000,
+          "trigger_execution_ms": 4160,
+          "commit_ms": 1795944934160,
+          "parsed_rows": 100501,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 119683
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "33c75f05-95d4-479e-9266-b0c9ba2b41e1",
+          "batch_id": 3,
+          "num_input_rows": 99975,
+          "input_rows_per_second": 9997.5,
+          "processed_rows_per_second": 43241.78200692042,
+          "trigger_start": "2026-11-29T09:35:40.000Z",
+          "trigger_start_ms": 1795944940000,
+          "trigger_execution_ms": 2312,
+          "commit_ms": 1795944942312,
+          "parsed_rows": 99975,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 219658
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "33c75f05-95d4-479e-9266-b0c9ba2b41e1",
+          "batch_id": 4,
+          "num_input_rows": 99997,
+          "input_rows_per_second": 9999.7,
+          "processed_rows_per_second": 52491.86351706037,
+          "trigger_start": "2026-11-29T09:35:50.000Z",
+          "trigger_start_ms": 1795944950000,
+          "trigger_execution_ms": 1905,
+          "commit_ms": 1795944951905,
+          "parsed_rows": 99997,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 319655
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "33c75f05-95d4-479e-9266-b0c9ba2b41e1",
+          "batch_id": 5,
+          "num_input_rows": 100002,
+          "input_rows_per_second": 10000.2,
+          "processed_rows_per_second": 46469.33085501858,
+          "trigger_start": "2026-11-29T09:36:00.000Z",
+          "trigger_start_ms": 1795944960000,
+          "trigger_execution_ms": 2152,
+          "commit_ms": 1795944962152,
+          "parsed_rows": 100002,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 419657
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "33c75f05-95d4-479e-9266-b0c9ba2b41e1",
+          "batch_id": 6,
+          "num_input_rows": 99997,
+          "input_rows_per_second": 9999.7,
+          "processed_rows_per_second": 56751.98637911464,
+          "trigger_start": "2026-11-29T09:36:10.000Z",
+          "trigger_start_ms": 1795944970000,
+          "trigger_execution_ms": 1762,
+          "commit_ms": 1795944971762,
+          "parsed_rows": 99997,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 519654
+        },
+        {
+          "query": "intraday_to_raw",
+          "run_id": "33c75f05-95d4-479e-9266-b0c9ba2b41e1",
+          "batch_id": 7,
+          "num_input_rows": 80346,
+          "input_rows_per_second": 8033.7966203379665,
+          "processed_rows_per_second": 26693.023255813954,
+          "trigger_start": "2026-11-29T09:36:20.001Z",
+          "trigger_start_ms": 1795944980001,
+          "trigger_execution_ms": 3010,
+          "commit_ms": 1795944983011,
+          "parsed_rows": 80346,
+          "rejected_rows": 0,
+          "dropped_by_watermark": 0,
+          "end_offset_total": 600000
+        }
+      ],
+      "latency": {
+        "records": 600000,
+        "p50": 7.855,
+        "p95": 12.176,
+        "p99": 13.607,
+        "max": 14.158,
+        "min": 1.76,
+        "mean": 7.72
+      },
+      "records": 600000,
+      "records_total": 600000,
+      "unmatched_records": 0,
+      "latency_job": {
+        "job": "stream_latency",
+        "run_id": "streaming-20261129T092820Z-r10000",
+        "output": "/bench/streaming/streaming-20261129T092820Z/rate=10000/out",
+        "raw_total": 600000,
+        "raw_distinct": 600000,
+        "matched_records": 600000,
+        "unmatched_records": 0,
+        "rows_by_commit_source": {
+          "listener-by-time": 600000
+        },
+        "offset_log_batches": 0,
+        "metrics_lines": 8,
+        "window": null,
+        "batches": [
+          {
+            "batch_ts_ms": 1795944920006,
+            "batch_id": 1,
+            "rows": 19182,
+            "min_produced_ms": 1795944917018,
+            "max_produced_ms": 1795944919952,
+            "commit_ms": 1795944927922,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944930006,
+            "batch_id": 2,
+            "rows": 100501,
+            "min_produced_ms": 1795944920002,
+            "max_produced_ms": 1795944930004,
+            "commit_ms": 1795944934160,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944940003,
+            "batch_id": 3,
+            "rows": 99975,
+            "min_produced_ms": 1795944930002,
+            "max_produced_ms": 1795944940001,
+            "commit_ms": 1795944942312,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944950005,
+            "batch_id": 4,
+            "rows": 99997,
+            "min_produced_ms": 1795944939999,
+            "max_produced_ms": 1795944950000,
+            "commit_ms": 1795944951905,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944960005,
+            "batch_id": 5,
+            "rows": 100002,
+            "min_produced_ms": 1795944949999,
+            "max_produced_ms": 1795944960000,
+            "commit_ms": 1795944962152,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944970002,
+            "batch_id": 6,
+            "rows": 99997,
+            "min_produced_ms": 1795944960000,
+            "max_produced_ms": 1795944970002,
+            "commit_ms": 1795944971762,
+            "commit_source": "listener-by-time"
+          },
+          {
+            "batch_ts_ms": 1795944980003,
+            "batch_id": 7,
+            "rows": 80346,
+            "min_produced_ms": 1795944969998,
+            "max_produced_ms": 1795944978034,
+            "commit_ms": 1795944983011,
+            "commit_source": "listener-by-time"
+          }
+        ]
+      },
+      "output_bytes": 13607931,
+      "base_bytes": 20829032
+    }
+  }
+}

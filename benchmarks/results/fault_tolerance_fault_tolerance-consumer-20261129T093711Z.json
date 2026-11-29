@@ -1,0 +1,422 @@
+{
+  "suite": "fault_tolerance",
+  "run_id": "fault_tolerance-consumer-20261129T093711Z",
+  "run_ts": "2026-11-29T09:39:16+00:00",
+  "trial": true,
+  "config": {
+    "scenario": "kill -9 driver streaming, chạy lại cùng checkpoint",
+    "rate": 2000.0,
+    "seconds": 60.0,
+    "downtime_seconds": 15.0,
+    "kill_at_fraction": 0.3,
+    "trigger": "10 seconds",
+    "trigger_seconds": 10.0,
+    "group": "vn30",
+    "symbols": null,
+    "hdfs_base": "/bench/fault_tolerance/fault_tolerance-consumer-20261129T093711Z/consumer",
+    "starting_offsets": "earliest (topic riêng)",
+    "down_window": "produced_ts trong [lúc kill, lúc batch đầu của lần chạy lại bắt đầu]",
+    "trial": true
+  },
+  "env": {
+    "git_commit": "d7d70a5",
+    "git_dirty": true,
+    "spark_image": "sha256:8977beddc741",
+    "spark_version": "3.5.9",
+    "alive_workers": 3,
+    "host": "Linux 7.0.0-44-generic x86_64"
+  },
+  "rows": [
+    {
+      "case": "consumer_kill",
+      "metric": "sent",
+      "value": 120000.0,
+      "unit": "messages"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "records_distinct",
+      "value": 120000.0,
+      "unit": "records"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "records_total",
+      "value": 120000.0,
+      "unit": "records"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "lost_records",
+      "value": 0.0,
+      "unit": "records"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "duplicate_records",
+      "value": 0.0,
+      "unit": "records"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "downtime_seconds",
+      "value": 16.279,
+      "unit": "s"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "restart_to_resume_seconds",
+      "value": 6.441,
+      "unit": "s"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "restart_to_first_commit_seconds",
+      "value": 19.921,
+      "unit": "s"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "restart_to_catch_up_seconds",
+      "value": 19.921,
+      "unit": "s"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "kill_to_catch_up_seconds",
+      "value": 36.2,
+      "unit": "s"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "down_records",
+      "value": 45443.0,
+      "unit": "records"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "latency_down_p50_seconds",
+      "value": 24.84,
+      "unit": "s"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "latency_down_p95_seconds",
+      "value": 35.064,
+      "unit": "s"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "latency_down_max_seconds",
+      "value": 36.2,
+      "unit": "s"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "latency_p50_seconds",
+      "value": 12.778,
+      "unit": "s"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "latency_p95_seconds",
+      "value": 35.581,
+      "unit": "s"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "achieved_rate",
+      "value": 2000.0,
+      "unit": "msg/s"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "unmatched_records",
+      "value": 0.0,
+      "unit": "records"
+    },
+    {
+      "case": "consumer_kill",
+      "metric": "output_bytes",
+      "value": 3597831.0,
+      "unit": "bytes"
+    }
+  ],
+  "notes": [
+    "Không mất, không trùng bản ghi ở đầu ra: exactly-once vào file sink (checkpoint + _spark_metadata), nên cũng thoả at-least-once"
+  ],
+  "details": {
+    "topic": "bench-fault_tolerance-consumer-20261129T093711Z-consumer",
+    "paths": {
+      "base": "/bench/fault_tolerance/fault_tolerance-consumer-20261129T093711Z/consumer",
+      "output": "/bench/fault_tolerance/fault_tolerance-consumer-20261129T093711Z/consumer/out",
+      "checkpoint": "/bench/fault_tolerance/fault_tolerance-consumer-20261129T093711Z/consumer/chk",
+      "topic": "bench-fault_tolerance-consumer-20261129T093711Z-consumer",
+      "metrics_dir": "/tmp/stocklake-bench/fault_tolerance-consumer-20261129T093711Z/consumer"
+    },
+    "replay_run_id": "fault_tolerance-consumer-20261129T093711Z-consumer",
+    "planned_messages": 120000,
+    "replay_days": 21,
+    "target_rate": 2000.0,
+    "kill_target_offset": 36000,
+    "trigger": "10 seconds",
+    "logs": {
+      "stream_1": "/tmp/stocklake-consumer-1-069w_5s7.log",
+      "stream_2": "/tmp/stocklake-consumer-2-do457s6f.log",
+      "replay": "/tmp/stocklake-replay-consumer-htxyk7ri.log"
+    },
+    "ready_seconds": 12.7,
+    "kill": {
+      "killed_ms": 1795945082381,
+      "jvm_pids": [
+        10066
+      ]
+    },
+    "jvm_left_after_kill": [],
+    "apps_after_downtime": [],
+    "ready2_seconds": 20.8,
+    "replay": {
+      "run_id": "fault_tolerance-consumer-20261129T093711Z-consumer",
+      "sent": 120000,
+      "delivered": 120000,
+      "failed": 0,
+      "seconds": 60.001,
+      "first_bar_ts": 1793240100000,
+      "last_bar_ts": 1795578000000,
+      "days": 19,
+      "symbols": 30,
+      "target_rate": 2000.0,
+      "achieved_rate": 2000.0,
+      "read_seconds": 1.786,
+      "months": 2
+    },
+    "sent": 120000,
+    "achieved_rate": 2000.0,
+    "drained": true,
+    "drain_seconds": 6.2,
+    "stop": {
+      "clean": true,
+      "exit_code": 0
+    },
+    "metrics_before": [
+      {
+        "query": "intraday_to_raw",
+        "run_id": "9e01d143-4bac-4159-8b0b-7012ecb5c66d",
+        "batch_id": 0,
+        "num_input_rows": 0,
+        "input_rows_per_second": 0.0,
+        "processed_rows_per_second": 0.0,
+        "trigger_start": "2026-11-29T09:37:19.622Z",
+        "trigger_start_ms": 1795945039622,
+        "trigger_execution_ms": 5013,
+        "commit_ms": 1795945044635,
+        "parsed_rows": 0,
+        "rejected_rows": 0,
+        "dropped_by_watermark": 0,
+        "end_offset_total": 0
+      },
+      {
+        "query": "intraday_to_raw",
+        "run_id": "9e01d143-4bac-4159-8b0b-7012ecb5c66d",
+        "batch_id": 1,
+        "num_input_rows": 11739,
+        "input_rows_per_second": 1173.9,
+        "processed_rows_per_second": 1829.64463840399,
+        "trigger_start": "2026-11-29T09:37:40.000Z",
+        "trigger_start_ms": 1795945060000,
+        "trigger_execution_ms": 6416,
+        "commit_ms": 1795945066416,
+        "parsed_rows": 11739,
+        "rejected_rows": 0,
+        "dropped_by_watermark": 0,
+        "end_offset_total": 11739
+      },
+      {
+        "query": "intraday_to_raw",
+        "run_id": "9e01d143-4bac-4159-8b0b-7012ecb5c66d",
+        "batch_id": 2,
+        "num_input_rows": 20000,
+        "input_rows_per_second": 2000.0,
+        "processed_rows_per_second": 7059.654076950229,
+        "trigger_start": "2026-11-29T09:37:50.000Z",
+        "trigger_start_ms": 1795945070000,
+        "trigger_execution_ms": 2833,
+        "commit_ms": 1795945072833,
+        "parsed_rows": 20000,
+        "rejected_rows": 0,
+        "dropped_by_watermark": 0,
+        "end_offset_total": 31739
+      },
+      {
+        "query": "intraday_to_raw",
+        "run_id": "9e01d143-4bac-4159-8b0b-7012ecb5c66d",
+        "batch_id": 3,
+        "num_input_rows": 19999,
+        "input_rows_per_second": 1999.9,
+        "processed_rows_per_second": 14980.524344569289,
+        "trigger_start": "2026-11-29T09:38:00.000Z",
+        "trigger_start_ms": 1795945080000,
+        "trigger_execution_ms": 1335,
+        "commit_ms": 1795945081335,
+        "parsed_rows": 19999,
+        "rejected_rows": 0,
+        "dropped_by_watermark": 0,
+        "end_offset_total": 51738
+      }
+    ],
+    "metrics_after": [
+      {
+        "query": "intraday_to_raw",
+        "run_id": "0831233f-531b-4134-905b-120dde0c419c",
+        "batch_id": 4,
+        "num_input_rows": 50906,
+        "input_rows_per_second": 0.0,
+        "processed_rows_per_second": 3776.1293672576217,
+        "trigger_start": "2026-11-29T09:38:25.101Z",
+        "trigger_start_ms": 1795945105101,
+        "trigger_execution_ms": 13480,
+        "commit_ms": 1795945118581,
+        "parsed_rows": 50906,
+        "rejected_rows": 0,
+        "dropped_by_watermark": 0,
+        "end_offset_total": 102644
+      },
+      {
+        "query": "intraday_to_raw",
+        "run_id": "0831233f-531b-4134-905b-120dde0c419c",
+        "batch_id": 5,
+        "num_input_rows": 17356,
+        "input_rows_per_second": 1284.202737698853,
+        "processed_rows_per_second": 4225.955685415144,
+        "trigger_start": "2026-11-29T09:38:38.616Z",
+        "trigger_start_ms": 1795945118616,
+        "trigger_execution_ms": 4107,
+        "commit_ms": 1795945122723,
+        "parsed_rows": 17356,
+        "rejected_rows": 0,
+        "dropped_by_watermark": 0,
+        "end_offset_total": 120000
+      },
+      {
+        "query": "intraday_to_raw",
+        "run_id": "0831233f-531b-4134-905b-120dde0c419c",
+        "batch_id": 6,
+        "num_input_rows": 0,
+        "input_rows_per_second": 0.0,
+        "processed_rows_per_second": 0.0,
+        "trigger_start": "2026-11-29T09:38:42.726Z",
+        "trigger_start_ms": 1795945122726,
+        "trigger_execution_ms": 503,
+        "commit_ms": 1795945123229,
+        "parsed_rows": null,
+        "rejected_rows": 0,
+        "dropped_by_watermark": 0,
+        "end_offset_total": 120000
+      }
+    ],
+    "down_window_ms": [
+      1795945082381,
+      1795945105101
+    ],
+    "latency": {
+      "records": 120000,
+      "p50": 12.778,
+      "p95": 35.581,
+      "p99": 37.981,
+      "max": 38.581,
+      "min": 1.335,
+      "mean": 16.113
+    },
+    "latency_down": {
+      "records": 45443,
+      "p50": 24.84,
+      "p95": 35.064,
+      "p99": 35.974,
+      "max": 36.2,
+      "min": 13.48,
+      "mean": 24.84
+    },
+    "records": 120000,
+    "records_total": 120000,
+    "unmatched_records": 0,
+    "latency_job": {
+      "job": "stream_latency",
+      "run_id": "fault_tolerance-consumer-20261129T093711Z-consumer",
+      "output": "/bench/fault_tolerance/fault_tolerance-consumer-20261129T093711Z/consumer/out",
+      "raw_total": 120000,
+      "raw_distinct": 120000,
+      "matched_records": 120000,
+      "unmatched_records": 0,
+      "rows_by_commit_source": {
+        "listener-by-time": 120000
+      },
+      "offset_log_batches": 0,
+      "metrics_lines": 7,
+      "batches": [
+        {
+          "batch_ts_ms": 1795945060006,
+          "batch_id": 1,
+          "rows": 11739,
+          "min_produced_ms": 1795945054130,
+          "max_produced_ms": 1795945060002,
+          "commit_ms": 1795945066416,
+          "commit_source": "listener-by-time"
+        },
+        {
+          "batch_ts_ms": 1795945070006,
+          "batch_id": 2,
+          "rows": 20000,
+          "min_produced_ms": 1795945059999,
+          "max_produced_ms": 1795945070003,
+          "commit_ms": 1795945072833,
+          "commit_source": "listener-by-time"
+        },
+        {
+          "batch_ts_ms": 1795945080006,
+          "batch_id": 3,
+          "rows": 19999,
+          "min_produced_ms": 1795945069999,
+          "max_produced_ms": 1795945080000,
+          "commit_ms": 1795945081335,
+          "commit_source": "listener-by-time"
+        },
+        {
+          "batch_ts_ms": 1795945105461,
+          "batch_id": 4,
+          "rows": 50906,
+          "min_produced_ms": 1795945080000,
+          "max_produced_ms": 1795945105455,
+          "commit_ms": 1795945118581,
+          "commit_source": "listener-by-time"
+        },
+        {
+          "batch_ts_ms": 1795945118621,
+          "batch_id": 5,
+          "rows": 17356,
+          "min_produced_ms": 1795945105452,
+          "max_produced_ms": 1795945114130,
+          "commit_ms": 1795945122723,
+          "commit_source": "listener-by-time"
+        }
+      ]
+    },
+    "recovery": {
+      "kill_ms": 1795945082381,
+      "restart_ms": 1795945098660,
+      "resume_ms": 1795945105101,
+      "first_commit_ms": 1795945118581,
+      "catch_up_ms": 1795945118581,
+      "downtime_seconds": 16.279,
+      "restart_to_resume_seconds": 6.441,
+      "restart_to_first_commit_seconds": 19.921,
+      "restart_to_catch_up_seconds": 19.921,
+      "kill_to_catch_up_seconds": 36.2,
+      "last_batch_id_before_kill": 3,
+      "first_batch_id_after_restart": 4,
+      "first_batch_rows_after_restart": 50906
+    },
+    "verdict": "Không mất, không trùng bản ghi ở đầu ra: exactly-once vào file sink (checkpoint + _spark_metadata), nên cũng thoả at-least-once",
+    "output_bytes": 3597831,
+    "base_bytes": 5140737
+  }
+}
