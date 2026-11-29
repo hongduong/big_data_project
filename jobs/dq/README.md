@@ -159,9 +159,10 @@ Dữ liệu, không phải code; thiếu file thì chạy không có ghi chú. K
   dữ liệu (rà clean/intraday_1m), CHƯA đối chiếu nguồn niêm yết. Hai giai đoạn của cùng mã không
   được chồng nhau (nạp file sẽ báo lỗi).
 - `known_source_gaps` (từ 28/11/2026): các (mã, ngày) mà nguồn VCI không có nến phút dù nến ngày
-  có từ 100 cổ phiếu — khoảng trống đã biết của nguồn, không phải lỗi pipeline. Hiện có 66 (mã,
-  ngày) của 7 mã (BTT, CLW, COM, DTT, LGC, SBV, SC5). Kiểm 28/11/2026: gọi lại VCI cho đúng 66
-  cặp này, nguồn không trả nến nào; 7 ngày đối chứng của cùng các mã thì trả đúng. Các cặp này bị
+  có từ 100 cổ phiếu — khoảng trống đã biết của nguồn, không phải lỗi pipeline. Hiện có 77 (mã,
+  ngày) của 8 mã (BTT, CLW, COM, DTT, LGC, PJT, SBV, SC5). Kiểm 28/11/2026: gọi lại VCI cho đúng 66
+  cặp của 7 mã đầu, nguồn không trả nến nào; 7 ngày đối chứng của cùng các mã thì trả đúng. Kiểm
+  29/11/2026: 11 ngày của PJT cũng không có nến ở nguồn; 3 ngày đối chứng của PJT thì trả đúng. Các cặp này bị
   loại khỏi bộ số kết luận của phần đầy đủ ngày giống giai đoạn đã biết (vẫn `basis:
   excluding_known_periods`; bộ toàn bộ dữ liệu vẫn ở `__all_data` / `reference_all_data`), và
   khỏi `legacy_rules`. Raw và clean giữ nguyên.

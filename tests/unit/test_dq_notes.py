@@ -34,20 +34,21 @@ def test_repo_dq_notes_yaml_is_valid():
     ]
     periods = {(p.symbol, p.label): p for p in notes.known_periods[:4]}
     assert len(notes.known_anomalies) == 6
-    # khoảng trống nguồn: 7 mã, 66 (mã, ngày)
+    # khoảng trống nguồn: 8 mã, 77 (mã, ngày)
     gaps = {g.symbol: g for g in notes.known_source_gaps}
-    assert set(gaps) == {"BTT", "CLW", "COM", "DTT", "LGC", "SBV", "SC5"}
+    assert set(gaps) == {"BTT", "CLW", "COM", "DTT", "LGC", "PJT", "SBV", "SC5"}
     assert {s: len(g.dates) for s, g in gaps.items()} == {
         "BTT": 4,
         "CLW": 6,
         "COM": 12,
         "DTT": 7,
         "LGC": 6,
+        "PJT": 11,
         "SBV": 20,
         "SC5": 11,
     }
     pairs = notes.source_gap_pairs()
-    assert len(pairs) == len(set(pairs)) == 66
+    assert len(pairs) == len(set(pairs)) == 77
     for g in notes.known_source_gaps:
         assert g.label == "nguon_khong_co_nen_phut"
         assert f"cho {len(g.dates)} ngày" in g.note and "giữ nguyên ở raw và clean" in g.note
@@ -86,8 +87,8 @@ def test_repo_dq_notes_yaml_is_valid():
     assert js["known_anomalies"][0]["exclude_from"] == []
     assert js["known_anomalies"][1]["exclude_from"] == ["volume_minute_gt_daily"]
     assert {p["end"] for p in js["known_periods"]} >= {"2025-01-06", "2025-12-17"}
-    assert len(js["known_source_gaps"]) == 7
-    assert sum(len(g["dates"]) for g in js["known_source_gaps"]) == 66
+    assert len(js["known_source_gaps"]) == 8
+    assert sum(len(g["dates"]) for g in js["known_source_gaps"]) == 77
     json.dumps(js)
 
 
