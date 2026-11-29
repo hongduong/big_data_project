@@ -10,6 +10,8 @@ Chủ: Tuyền.
 | `replay.py` | collector | Phát lại nến phút từ HDFS `raw/intraday_history` (đọc theo chunk tháng; `--days 5` hoặc `--start/--end`, `--group sample\|vn30`, `--symbols`, `--rate`, `--run-id`); in ReplayResult JSON |
 | `intraday_producer.py` | collector | Producer nến phút realtime VCI (`--once` hoặc vòng lặp trong giờ giao dịch) |
 | `intraday_to_raw.py` | spark-driver (spark-submit) | Kafka `intraday_prices` -> `/data/raw/intraday_prices` (`--available-now`, `--metrics-file`) |
+| `rss_producer.py` | collector | Producer tin tức RSS (vnexpress, cafef, vietstock) -> Kafka `market_news` (`--poll-seconds`, `--max-polls`, `--feeds`) |
+| `news_to_raw.py` | spark-driver (spark-submit) | Kafka `market_news` -> `/data/raw/market_news` (`--available-now`, `--trigger`, `--starting-offsets`) |
 | `verify_replay.py` | spark-driver (spark-submit) | So số bản ghi phân biệt ở raw với số đã gửi của một `replay_run_id` |
 
 ## Replay
@@ -53,3 +55,36 @@ docker exec spark-driver pkill -TERM -f '^/usr/bin/python3 /opt/stocklake/jobs/s
 
 Không dùng Ctrl-C/SIGINT: handler SIGINT của PySpark gọi py4j trong lúc luồng chính đang chờ
 `awaitTermination` và thoát với lỗi `reentrant call` (dữ liệu vẫn đúng nhờ checkpoint).
+
+## Tin tức RSS
+
+Producer `rss_producer.py` lấy mỗi feed đúng một lần mỗi lần poll (một GET, giới hạn 1 request/giây),
+tạo bản tin `news_id = SHA-1(link)`, `published_ts` = pubDate, `available_at` = pubDate,
+`produced_ts` = lúc poll, rồi gửi vào `market_news` (key = `news_id`). URL feed nằm ở
+`stocklake.sources.rss.FEEDS` (cần kiểm lại bằng chạy thử thật). Tin đã giao thành công được nhớ
+trong bộ nhớ của tiến trình nên các lần poll sau không gửi lại; giữa các lần chạy không có state,
+tin trùng được khử ở job clean.
+
+```
+python jobs/streaming/rss_producer.py --max-polls 1                 # chạy thử một lần
+python jobs/streaming/rss_producer.py --poll-seconds 300            # chạy liên tục
+python jobs/streaming/rss_producer.py --max-polls 1 --feeds cafef,vnexpress
+```
+
+In một dòng JSON: `polls, requests, requests_per_feed, fetched, sent, duplicates_skipped,
+items_skipped_invalid, delivery_failed, failed_feeds, blocked, first_published_ts,
+last_published_ts`. Một feed lỗi không làm dừng feed khác (lần poll sau thử lại); feed bị chặn
+(429/403) thì dừng poll feed đó đến hết lần chạy và ghi `status`/`retry_after` trong `blocked`.
+Thoát mã 1 nếu không feed nào lấy được hoặc có feed bị chặn.
+
+Job `news_to_raw.py` đọc `market_news`, loại bản tin hỏng (JSON lỗi, thiếu trường bắt buộc), khử
+trùng theo `news_id` trong watermark 10 phút trên `kafka_ts`, ghi Parquet vào
+`/data/raw/market_news` phân vùng `ingest_date` = ngày VN (UTC+7) của `kafka_ts`, checkpoint
+`/checkpoints/news_to_raw`. Cột raw: `news_id, feed, title, link, summary, published_ts,
+produced_ts, ingest_date, source (= feed), ingest_ts, available_at, kafka_partition, kafka_offset,
+kafka_ts, spark_batch_ts`. Trigger mặc định 30 giây; dừng sạch bằng SIGTERM như
+`intraday_to_raw.py`.
+
+```
+spark-submit jobs/streaming/news_to_raw.py --available-now
+```

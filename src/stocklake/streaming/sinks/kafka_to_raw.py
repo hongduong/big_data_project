@@ -12,6 +12,11 @@ theo kafka_ts). Bản trùng cách xa hơn do job batch raw -> clean khử theo 
 (symbol, bar_ts, source). Không dùng watermark trên bar_ts vì nến phát lại có
 thời gian quá khứ, sẽ bị coi là trễ và bỏ hết.
 
+Luồng market_news (tin RSS) đi cùng kiểu: parse_news -> dedup_news (theo news_id, watermark
+10 phút trên kafka_ts) -> Parquet raw/market_news phân vùng ingest_date (ngày VN của kafka_ts),
+checkpoint /checkpoints/news_to_raw. Bản trùng giữa các lần chạy producer (tin cũ gửi lại)
+nằm ngoài cửa sổ watermark và được job clean khử theo news_id.
+
 Exactly-once vào file sink dựa vào checkpoint + _spark_metadata; không gom file ở đây.
 """
 
@@ -25,8 +30,8 @@ from typing import TYPE_CHECKING, Any
 
 from stocklake.common.logging import get_logger
 from stocklake.contracts.paths import checkpoint_path, table_path
-from stocklake.contracts.schemas import RAW_INTRADAY_PRICES
-from stocklake.contracts.topics import INTRADAY_PRICES
+from stocklake.contracts.schemas import RAW_INTRADAY_PRICES, RAW_MARKET_NEWS
+from stocklake.contracts.topics import INTRADAY_PRICES, MARKET_NEWS, TopicSpec
 
 if TYPE_CHECKING:
     from pyspark.sql import DataFrame, SparkSession
@@ -57,17 +62,17 @@ _KAFKA_COLS = ("kafka_partition", "kafka_offset", "kafka_ts")
 # ----------------------------------------------------------------- biến đổi thuần
 
 
-def _required_topic_fields() -> list[str]:
-    return [c.name for c in INTRADAY_PRICES.schema.columns if not c.nullable]
+def _required_topic_fields(topic: TopicSpec = INTRADAY_PRICES) -> list[str]:
+    return [c.name for c in topic.schema.columns if not c.nullable]
 
 
-def decode_intraday(kafka_df: DataFrame) -> DataFrame:
-    """Giải mã value JSON; giữ cột Kafka; thêm `_valid` (bool, không null) và `_value`."""
+def _decode(kafka_df: DataFrame, topic: TopicSpec) -> DataFrame:
+    """Giải mã value JSON theo schema topic; giữ cột Kafka; thêm `_valid` và `_value`."""
     from pyspark.sql import functions as F
 
     from stocklake.contracts.convert import to_spark
 
-    topic_schema = to_spark(INTRADAY_PRICES.schema)
+    topic_schema = to_spark(topic.schema)
     value = F.col("value").cast("string")
     df = kafka_df.select(
         value.alias("_value"),
@@ -77,9 +82,14 @@ def decode_intraday(kafka_df: DataFrame) -> DataFrame:
         F.col("timestamp").alias("kafka_ts"),
     )
     cond = F.col("_m").isNotNull()
-    for name in _required_topic_fields():
+    for name in _required_topic_fields(topic):
         cond = cond & F.col(f"_m.{name}").isNotNull()
     return df.withColumn("_valid", F.coalesce(cond, F.lit(False)))
+
+
+def decode_intraday(kafka_df: DataFrame) -> DataFrame:
+    """Giải mã value JSON; giữ cột Kafka; thêm `_valid` (bool, không null) và `_value`."""
+    return _decode(kafka_df, INTRADAY_PRICES)
 
 
 def _to_raw_columns(decoded: DataFrame) -> DataFrame:
@@ -424,6 +434,145 @@ def verify_replay(run_id: str, expected: int, output: str | None = None) -> dict
     }
 
 
+# ----------------------------------------------------------------- tin tức (market_news)
+
+NEWS_APP_NAME = "stocklake-news-to-raw"
+NEWS_QUERY_NAME = "news_to_raw"
+NEWS_CHECKPOINT_JOB = "news_to_raw"
+NEWS_OBSERVE_NAME = "news_parse"
+NEWS_DEDUP_KEY = MARKET_NEWS.dedup_key
+
+
+def decode_news(kafka_df: DataFrame) -> DataFrame:
+    """Giải mã value JSON theo schema topic market_news; thêm `_valid`, `_value`, cột Kafka."""
+    return _decode(kafka_df, MARKET_NEWS)
+
+
+def _news_to_raw_columns(decoded: DataFrame) -> DataFrame:
+    """Chọn đúng cột (thứ tự, kiểu) của raw.market_news từ bản tin hợp lệ.
+
+    - published_ts/produced_ts/available_at: epoch ms -> timestamp.
+    - source = feed; ingest_ts = spark_batch_ts = thời điểm Spark xử lý.
+    - ingest_date = ngày VN (UTC+7 cố định) của kafka_ts, không phụ thuộc session timeZone.
+    """
+    from pyspark.sql import functions as F
+
+    from stocklake.contracts.convert import to_spark
+
+    raw_struct = to_spark(RAW_MARKET_NEWS)
+    topic_types = {c.name: c.type for c in MARKET_NEWS.schema.columns}
+    exprs: dict[str, Any] = {}
+    for f in raw_struct.fields:
+        name = f.name
+        if name in topic_types:
+            col = F.col(f"_m.{name}")
+            if topic_types[name] == "long" and f.dataType.typeName() == "timestamp":
+                col = F.expr(f"timestamp_millis(_m.{name})")
+            exprs[name] = col
+    for name in _KAFKA_COLS:
+        exprs[name] = F.col(name)
+    exprs["source"] = F.col("_m.feed")
+    exprs["ingest_date"] = F.expr(
+        "date_from_unix_date(CAST(FLOOR((unix_millis(kafka_ts) + "
+        f"{VN_OFFSET_MS}) / {DAY_MS}) AS INT))"
+    )
+    exprs["ingest_ts"] = F.current_timestamp()
+    exprs["spark_batch_ts"] = F.current_timestamp()
+    missing = [f.name for f in raw_struct.fields if f.name not in exprs]
+    if missing:
+        raise KeyError(f"Không suy ra được cột raw: {missing}")
+    return decoded.select(
+        *[exprs[f.name].cast(f.dataType).alias(f.name) for f in raw_struct.fields]
+    )
+
+
+def parse_news(kafka_df: DataFrame, observe_name: str | None = None) -> DataFrame:
+    """DataFrame dạng nguồn Kafka -> đúng cột raw.market_news (chỉ bản tin hợp lệ).
+
+    Bản tin hỏng (JSON lỗi, thiếu/null trường bắt buộc, sai kiểu) bị lọc ra; có `observe_name`
+    thì đếm `rows`/`rejected` mỗi batch qua observe(). Không khử trùng ở đây.
+    """
+    from pyspark.sql import functions as F
+
+    decoded = decode_news(kafka_df)
+    if observe_name:
+        decoded = decoded.observe(
+            observe_name,
+            F.count(F.lit(1)).alias("rows"),
+            F.sum(F.when(F.col("_valid"), 0).otherwise(1)).alias("rejected"),
+        )
+    return _news_to_raw_columns(decoded.filter(F.col("_valid")))
+
+
+def rejected_news(kafka_df: DataFrame) -> DataFrame:
+    """Bản tin bị parse_news loại: value gốc + vị trí Kafka."""
+    from pyspark.sql import functions as F
+
+    decoded = decode_news(kafka_df)
+    return decoded.filter(~F.col("_valid")).select(
+        F.col("_value").alias("value"), *[F.col(c) for c in _KAFKA_COLS]
+    )
+
+
+def dedup_news(raw_df: DataFrame, watermark: str = DEDUP_WATERMARK) -> DataFrame:
+    """Khử bản trùng đến gần nhau theo news_id, event-time = kafka_ts (như dedup_intraday).
+
+    DataFrame tĩnh dùng dropDuplicates. Bản trùng cách xa hơn watermark (producer chạy lại)
+    do job clean khử.
+    """
+    if not raw_df.isStreaming:
+        return raw_df.dropDuplicates(list(NEWS_DEDUP_KEY))
+    return raw_df.withWatermark("kafka_ts", watermark).dropDuplicatesWithinWatermark(
+        list(NEWS_DEDUP_KEY)
+    )
+
+
+def start_news_stream(
+    spark: SparkSession,
+    *,
+    starting_offsets: str = "earliest",
+    trigger: str = "30 seconds",
+    available_now: bool = False,
+    checkpoint: str | None = None,
+    output: str | None = None,
+    max_offsets_per_trigger: int | None = None,
+    fail_on_data_loss: bool = True,
+    bootstrap: str | None = None,
+    dedup_watermark: str = DEDUP_WATERMARK,
+) -> StreamingQuery:
+    """Khởi động query Kafka market_news -> raw Parquet (phân vùng ingest_date).
+
+    Ý nghĩa của failOnDataLoss và starting_offsets như `start_intraday_stream`.
+    """
+    from stocklake.common.config import get_settings
+
+    reader = (
+        spark.readStream.format("kafka")
+        .option("kafka.bootstrap.servers", bootstrap or get_settings().kafka_bootstrap)
+        .option("subscribe", MARKET_NEWS.name)
+        .option("startingOffsets", starting_offsets)
+        .option("failOnDataLoss", "true" if fail_on_data_loss else "false")
+    )
+    if max_offsets_per_trigger:
+        reader = reader.option("maxOffsetsPerTrigger", int(max_offsets_per_trigger))
+    raw = parse_news(reader.load(), observe_name=NEWS_OBSERVE_NAME)
+    out = dedup_news(raw, dedup_watermark)
+    writer = (
+        out.writeStream.format("parquet")
+        .queryName(NEWS_QUERY_NAME)
+        .outputMode("append")
+        .option("path", output or table_path("raw", RAW_MARKET_NEWS.name))
+        .option("checkpointLocation", checkpoint or checkpoint_path(NEWS_CHECKPOINT_JOB))
+        .partitionBy(*RAW_MARKET_NEWS.partition_by)
+    )
+    writer = (
+        writer.trigger(availableNow=True)
+        if available_now
+        else writer.trigger(processingTime=trigger)
+    )
+    return writer.start()
+
+
 def build_news_stream(
     spark: SparkSession,
     bootstrap: str | None = None,
@@ -431,4 +580,61 @@ def build_news_stream(
     trigger_seconds: int = 30,
 ) -> StreamingQuery:
     """Đọc topic market_news, ghi Parquet vào raw/market_news (phân vùng ingest_date)."""
-    raise NotImplementedError("Lát 2")
+    return start_news_stream(
+        spark,
+        bootstrap=bootstrap,
+        checkpoint=checkpoint,
+        trigger=f"{trigger_seconds} seconds",
+    )
+
+
+def run_news_to_raw(
+    *,
+    available_now: bool = False,
+    trigger: str = "30 seconds",
+    starting_offsets: str = "earliest",
+    max_offsets_per_trigger: int | None = None,
+    metrics_file: str | None = None,
+    checkpoint: str | None = None,
+    output: str | None = None,
+) -> dict[str, Any]:
+    """Điểm vào cho jobs/streaming/news_to_raw.py: tạo session, chạy tới khi dừng.
+
+    Trả tóm tắt từ `recentProgress` (Spark giữ tối đa 100 batch gần nhất): số batch, dòng đọc
+    từ Kafka, dòng hỏng bị loại (observe) và dòng ghi (`sink.numOutputRows`; None nếu sink
+    file không báo, như thường gặp).
+    """
+    from stocklake.common.spark import get_spark
+
+    spark = get_spark(NEWS_APP_NAME, extra_conf=STREAM_CONF)
+    recorder = MetricsRecorder(metrics_file, observe_name=NEWS_OBSERVE_NAME)
+    spark.streams.addListener(make_listener(recorder))
+    query = start_news_stream(
+        spark,
+        starting_offsets=starting_offsets,
+        trigger=trigger,
+        available_now=available_now,
+        checkpoint=checkpoint,
+        output=output,
+        max_offsets_per_trigger=max_offsets_per_trigger,
+    )
+    try:
+        await_or_stop_on_sigterm(query)
+    finally:
+        for p in query.recentProgress or []:
+            try:
+                recorder.record(p)
+            except Exception:
+                log.exception("không ghi được progress còn lại")
+    batches = [progress_dict(p) for p in query.recentProgress or []]
+    metrics = [progress_to_metrics(b, NEWS_OBSERVE_NAME) for b in batches]
+    written = [
+        int((b.get("sink") or {}).get("numOutputRows", -1)) for b in batches
+    ]  # -1 = không biết
+    return {
+        "query": NEWS_QUERY_NAME,
+        "batches": len(batches),
+        "input_rows": sum(int(b.get("numInputRows") or 0) for b in batches),
+        "rejected_rows": sum(int(m["rejected_rows"] or 0) for m in metrics),
+        "rows_written": sum(written) if written and all(w >= 0 for w in written) else None,
+    }
