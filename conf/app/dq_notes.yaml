@@ -405,6 +405,15 @@ known_source_gaps:
     note: >-
       Nguồn VCI không có nến phút cho 11 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
       (kiểm 28/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  # Gọi lại VCI ngày 29/11/2026 cho đúng 11 ngày này của PJT: nguồn không trả nến phút nào
+  # (3 ngày đối chứng 2024-01-03, 2025-06-30, 2026-10-13 của PJT thì trả đúng số nến đang lưu).
+  - symbol: PJT
+    dates: [2023-10-03, 2023-10-06, 2023-11-30, 2023-12-18, 2023-12-27, 2024-01-11, 2024-04-08,
+            2024-09-24, 2024-10-21, 2025-03-21, 2026-02-27]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 11 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
 
 known_anomalies:
   - date: 2024-11-15
