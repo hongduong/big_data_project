@@ -13,6 +13,12 @@ _EXPORTS = {
     "run_daily_raw_to_clean": "daily",
     "clean_intraday": "intraday",
     "run_intraday_raw_to_clean": "intraday",
+    "clean_foreign_flow": "foreign_flow",
+    "run_foreign_flow_raw_to_clean": "foreign_flow",
+    "clean_company_profile": "company_profile",
+    "run_company_profile_raw_to_clean": "company_profile",
+    "clean_macro_daily": "macro",
+    "run_macro_raw_to_clean": "macro",
 }
 
 __all__ = sorted(_EXPORTS)

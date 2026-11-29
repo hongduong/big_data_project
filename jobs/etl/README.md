@@ -27,6 +27,26 @@ Chủ: Hùng Dương.
   fingerprint, `build_seconds` khử trùng + đếm (tăng dần: gồm đọc tháng đổi), `write_seconds`
   phần dựng + ghi sau kế hoạch tới khi ghi xong trạng thái.
 
+## foreign_flow_raw_to_clean, company_profile_raw_to_clean, macro_raw_to_clean
+
+Ba bảng nhỏ, luôn dựng lại toàn bộ (không có tham số). Raw đọc theo bố cục hive (`basePath`), cột
+phân vùng lấy từ đường dẫn. Thiếu thư mục raw: in kết quả 0 dòng kèm `"skipped": "no_raw"`, thoát
+mã 0 (cụm chưa có bảng này vẫn chạy được `make e2e-sample`).
+
+- `foreign_flow_raw_to_clean.py`: `raw/foreign_flow/source=<s>/year=<Y>/<SYMBOL>.parquet` ->
+  `clean/foreign_flow` (phân vùng `year`). Loại dòng thiếu khoá hoặc buy/sell vol/val null hoặc âm
+  (`rejected`); trùng (symbol, trade_date) lấy `ingest_ts` mới nhất (`duplicates_dropped`);
+  `net_mismatch` chỉ đo số dòng `net_vol != buy_vol - sell_vol`, không loại. Giữ mã `VNINDEX`.
+- `company_profile_raw_to_clean.py`: `raw/company_profile/snapshot_date=<D>/vndirect.parquet` ->
+  `clean/company_profile` (không phân vùng): mỗi mã lấy dòng của snapshot mới nhất. Kết quả có
+  `snapshots`, `latest_snapshot`, `null_exchange`, `null_icb_code`, `null_listed_date`.
+- `macro_raw_to_clean.py`: `raw/macro_daily/source=<yahoo|fred>/<SERIES>.parquet` ->
+  `clean/macro_daily` (không phân vùng, cột series_id, obs_date, value, available_at). Trùng
+  (series_id, obs_date) lấy `ingest_ts` mới nhất rồi bỏ `value` null (`null_values_dropped`) hoặc
+  NaN/Inf (`non_finite_dropped`); `series` là {rows, first, last} theo từng chuỗi.
+
+Cả ba giữ khoá ghi `clean.<bảng>` quanh lệnh ghi như trên.
+
 ## Khoá
 
 Lệnh ghi clean giữ khoá ghi `clean.intraday_1m` / `clean.daily_ohlcv` (`stocklake.common.locks`,
