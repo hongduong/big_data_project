@@ -47,6 +47,24 @@ mã 0 (cụm chưa có bảng này vẫn chạy được `make e2e-sample`).
 
 Cả ba giữ khoá ghi `clean.<bảng>` quanh lệnh ghi như trên.
 
+## trading_calendar_raw_to_clean, market_news_raw_to_clean
+
+Hai bảng nhỏ, luôn dựng lại toàn bộ (không có tham số), thoát mã 0 khi thiếu đầu vào.
+
+- `trading_calendar_raw_to_clean.py`: đọc CLEAN `clean/daily_ohlcv` (chạy `daily_raw_to_clean`
+  trước), mã `VNINDEX` -> `clean/trading_calendar` (không phân vùng; trade_date, is_trading_day).
+  Mỗi ngày lịch từ nến VNINDEX đầu tới cuối một dòng, `is_trading_day` = có nến VNINDEX. Giữ khoá
+  ĐỌC `clean.daily_ohlcv` trong lúc đọc, khoá ghi `clean.trading_calendar` quanh lệnh ghi. Kết
+  quả: `first_date`, `last_date`, `days`, `trading_days`, `non_trading_weekdays` (ngày Thứ 2-Thứ 6
+  không giao dịch = ngày lễ), `recent_non_trading_weekdays` (danh sách ISO trong 366 ngày gần
+  nhất). Thiếu daily hoặc VNINDEX: `"skipped": "no_vnindex"`.
+- `market_news_raw_to_clean.py`: `raw/market_news/ingest_date=<D>/` (do streaming ghi, có
+  `_spark_metadata`) -> `clean/market_news` (phân vùng `year`, `month`). Loại dòng thiếu
+  news_id/feed/title/link/published_ts (`rejected`); trùng `news_id` giữ dòng `produced_ts` sớm
+  nhất, hoà thì `kafka_offset` nhỏ nhất (`duplicates_dropped`). `year`/`month` tính từ
+  `published_ts` theo giờ VN (UTC+7). Kết quả có thêm `feeds` (số dòng theo feed),
+  `first_published`, `last_published`, `partitions`. Thiếu/rỗng raw: `"skipped": "no_raw"`.
+
 ## Khoá
 
 Lệnh ghi clean giữ khoá ghi `clean.intraday_1m` / `clean.daily_ohlcv` (`stocklake.common.locks`,

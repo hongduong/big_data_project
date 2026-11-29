@@ -19,6 +19,10 @@ _EXPORTS = {
     "run_company_profile_raw_to_clean": "company_profile",
     "clean_macro_daily": "macro",
     "run_macro_raw_to_clean": "macro",
+    "clean_trading_calendar": "trading_calendar",
+    "run_trading_calendar_raw_to_clean": "trading_calendar",
+    "clean_market_news": "market_news",
+    "run_market_news_raw_to_clean": "market_news",
 }
 
 __all__ = sorted(_EXPORTS)
