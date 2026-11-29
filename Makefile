@@ -33,6 +33,7 @@ RSS_ARGS     ?= --max-polls 1
 NEWS_ARGS    ?=
 DQT_ARGS     ?=
 CURATED_ARGS ?=
+ML_ARGS      ?=
 # Regroup existing raw/intraday_history files into one row group per month (no VCI calls).
 REGROUP_ARGS ?=
 SPARK_SUBMIT := docker exec spark-driver spark-submit
@@ -54,7 +55,7 @@ endif
         ingest-daily ingest-intraday-history regroup-intraday-history replay stream-intraday-once \
         verify-replay etl-clean etl-clean-ref dq-intraday e2e-sample \
         ingest-macro ingest-foreign-flow ingest-profile \
-        rss-once stream-news-once dq dq-tables counts curated market-sql
+        rss-once stream-news-once dq dq-tables counts curated market-sql ml
 
 help:
 	@echo "Targets:"
@@ -91,6 +92,7 @@ help:
 	@echo "  counts             row counts and date ranges of every raw/clean/curated table"
 	@echo "  curated [CURATED_ARGS=]   build curated market_daily and symbol_daily_features from clean"
 	@echo "  market-sql         Spark SQL analytics: market, breadth, liquidity, foreign flow (JSON)"
+	@echo "  ml [ML_ARGS=]      Logistic Regression T+5, naive baselines, leakage scenarios -> curated/ml_results"
 	@echo "  dq-intraday [DQ_ARGS=]   intraday_1m checks (day coverage, minute vs daily volume)"
 	@echo "  e2e-sample         whole sample pipeline in order; fails if any step fails"
 	@echo "  clean-all CONFIRM=yes   down + DELETE ALL VOLUMES (HDFS, Kafka, collector state)"
@@ -335,6 +337,10 @@ curated:
 market-sql:
 	@echo "== Spark SQL: market, breadth, liquidity, foreign flow"
 	@$(call spark_job,$(JOBS_DIR)/analytics/market_sql.py)
+
+ml:
+	@echo "== ML: logistic regression T+5, baselines, leakage scenarios"
+	@$(call spark_job,$(JOBS_DIR)/analytics/train_model.py $(ML_ARGS))
 
 counts:
 	@echo "== row counts per table"
