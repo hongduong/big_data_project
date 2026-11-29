@@ -326,9 +326,9 @@ def test_job_exit_code(monkeypatch, capsys, summary, code):
     job = load_job()
     seen = {}
 
-    def fake(symbols, start, end, years_back, refetch_all_years=()):
+    def fake(symbols, start, end, years_back, refetch_all_years=(), only_source=None):
         seen.update(symbols=symbols, start=start, years_back=years_back)
-        assert refetch_all_years == ()
+        assert refetch_all_years == () and only_source is None
         return summary
 
     monkeypatch.setattr(job, "run_daily_ohlcv_summary", fake)
@@ -350,3 +350,26 @@ def test_rows_to_table_types():
     assert t.schema.field("volume").type == pa.int64()
     assert t.schema.field("available_at").type == pa.timestamp("us", tz="UTC")
     assert "source" not in t.column_names and "year" not in t.column_names
+
+
+def test_only_source_uses_single_source_and_own_state(tmp_path, monkeypatch):
+    monkeypatch.setattr(mod, "rows_to_table", IDENT, raising=True)
+    assert mod.only_source_state_path("/s/daily_ohlcv.json", "vndirect") == (
+        "/s/daily_ohlcv.vndirect.json"
+    )
+    assert mod.only_source_state_path("state", "vci") == "state.vci"
+    monkeypatch.setattr(mod, "_state_path", lambda: str(tmp_path / "state.json"))
+    w = FakeWriter()
+    vci, vnd = FakeSource("vci", vci_data()), FakeSource("vndirect", vci_data())
+    res = run_daily_ohlcv(
+        ["FPT"], start=date(2026, 1, 1), end=date(2026, 11, 24), writer=w,
+        sources=[vci, vnd], reader=NoFiles(), only_source="vndirect",
+    )  # fmt: skip
+    assert len(res.done) == 1 and len(w.writes) == 1
+    assert "source=vndirect" in str(w.writes[0])
+    # trạng thái nằm ở file riêng của nguồn, file mặc định không bị đụng
+    assert (tmp_path / "state.vndirect.json").exists() and not (tmp_path / "state.json").exists()
+    with pytest.raises(ValueError):
+        run_daily_ohlcv(["FPT"], sources=[vci], reader=NoFiles(), only_source="kbs")
+    with pytest.raises(ValueError):
+        run_daily_ohlcv(["FPT"], sources=[vci], writer=w, reader=NoFiles(), only_source="vndirect")

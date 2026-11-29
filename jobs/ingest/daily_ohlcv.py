@@ -28,10 +28,21 @@ def main() -> int:
         help="Ép lấy lại MỌI năm đang có (state + file, kể cả ngoài --start/--end) cho các mã này, "
         "vd FPT,VNM; dùng khi nguồn đã điều chỉnh giá mà file năm hiện tại đã mang hệ số mới.",
     )
+    ap.add_argument(
+        "--only-source",
+        choices=("vci", "vndirect"),
+        help="Chỉ lấy từ một nguồn, không dự phòng, trạng thái tách riêng theo nguồn "
+        "(vd vndirect để đối chiếu chéo và có giá gốc).",
+    )
     a = ap.parse_args()
     symbols = _split(a.symbols)
     out = run_daily_ohlcv_summary(
-        symbols, a.start, a.end, a.years_back, refetch_all_years=_split(a.refetch_all_years) or ()
+        symbols,
+        a.start,
+        a.end,
+        a.years_back,
+        refetch_all_years=_split(a.refetch_all_years) or (),
+        only_source=a.only_source,
     )
     print(json.dumps(out, ensure_ascii=False))
     return 1 if out["failed"] or out["stopped_blocked"] else 0

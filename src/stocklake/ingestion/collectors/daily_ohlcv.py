@@ -460,9 +460,22 @@ def _state_path() -> str:
     return os.path.join(os.environ.get("COLLECTOR_STATE_DIR", DEFAULT_STATE_DIR), STATE_FILE)
 
 
+ONLY_SOURCES = ("vci", "vndirect")
+
+
+def only_source_state_path(default_path: Any, source: str) -> str:
+    """File trạng thái riêng của lượt chạy một nguồn: `<tên>.<nguồn><đuôi>` cạnh file mặc định."""
+    p = str(default_path)
+    head, sep, tail = p.rpartition("/")
+    stem, dot, ext = tail.rpartition(".")
+    name = f"{stem}.{source}.{ext}" if dot else f"{tail}.{source}"
+    return f"{head}{sep}{name}"
+
+
 def _run(
     symbols=None, start=None, end=None, years_back=1, settings=None,
     *, writer=None, sources=None, state=None, reader=None, refetch_all_years=(),
+    only_source=None,
 ):  # fmt: skip
     from stocklake.ingestion.framework import JsonFileStateStore
 
@@ -474,6 +487,9 @@ def _run(
     today = now.astimezone(VN_TZ).date()
     end = end or today
     start = start or _default_window(years_back, end)
+    only_source = only_source.strip().lower() if only_source else None
+    if only_source and only_source not in ONLY_SOURCES:
+        raise ValueError(f"only_source phải thuộc {ONLY_SOURCES}: {only_source!r}")
     if sources is None:
         from stocklake.sources.vci import VciClient
         from stocklake.sources.vndirect import VndirectClient
@@ -483,6 +499,15 @@ def _run(
             VciClient(max_per_second=BULK_MAX_PER_SECOND),
             VndirectClient(max_per_second=BULK_MAX_PER_SECOND),
         ]
+    if only_source:
+        # Chỉ một nguồn, không dự phòng (vd lấy VNDirect để đối chiếu chéo và có giá gốc). Trạng
+        # thái tách file riêng theo nguồn: khoá (mã, năm) của lượt thường không mang tên nguồn,
+        # dùng chung thì năm đã xong ở nguồn chính sẽ bị bỏ qua.
+        sources = [s for s in sources if s.name == only_source]
+        if not sources:
+            raise ValueError(f"Không có client cho nguồn {only_source!r}")
+        if state is None:
+            state = JsonFileStateStore(only_source_state_path(_state_path(), only_source))
     missing = sorted({s.strip().upper() for s in refetch_all_years} - set(symbols) - {""})
     if missing:
         log.warning(
@@ -520,11 +545,12 @@ def run_daily_ohlcv(
     state: StateStore | None = None,
     reader: HistoryReader | None = None,
     refetch_all_years: Sequence[str] = (),
+    only_source: str | None = None,
 ) -> RunResult:
     """Chạy collector với cấu hình mặc định; tham số keyword chỉ dùng để thay trong test."""
     return _run(
         symbols, start, end, years_back, settings, writer=writer, sources=sources, state=state,
-        reader=reader, refetch_all_years=refetch_all_years,
+        reader=reader, refetch_all_years=refetch_all_years, only_source=only_source,
     )[0]  # fmt: skip
 
 
@@ -540,11 +566,12 @@ def run_daily_ohlcv_summary(
     state: StateStore | None = None,
     reader: HistoryReader | None = None,
     refetch_all_years: Sequence[str] = (),
+    only_source: str | None = None,
 ) -> dict[str, Any]:
     """Như `run_daily_ohlcv` nhưng trả tóm tắt dạng dict (cho job in JSON)."""
     res, col = _run(
         symbols, start, end, years_back, settings, writer=writer, sources=sources, state=state,
-        reader=reader, refetch_all_years=refetch_all_years,
+        reader=reader, refetch_all_years=refetch_all_years, only_source=only_source,
     )  # fmt: skip
     return {
         "done": len(res.done),
