@@ -10,13 +10,22 @@ Chủ: Hùng Dương.
   `/data/clean/intraday_1m/_build_state.json`; thiếu/hỏng/khác phiên bản thì tự chạy full.
 - `--full`: dựng lại mọi tháng, viết lại trạng thái. `--dates D ...`: ép dựng lại các tháng chứa D.
 - Tháng hết đầu vào chỉ báo trong `orphan_months`, không xoá.
-- `--full`/`--dates` (và lần đầu chưa có trạng thái) đọc raw MỘT lần: hai bảng raw được chiếu,
-  union, chia theo (symbol, bar_ts) và persist (MEMORY_AND_DISK, thiếu RAM thì tràn ra đĩa
-  executor); fingerprint ghi vào trạng thái và clean cùng lấy từ lần quét đó. Chạy tăng dần vẫn
-  quét tháng ứng viên để so fingerprint, rồi chỉ đọc lại tháng đổi để dựng.
-- Thời gian trong JSON kết quả: `detect_seconds` tới khi có kế hoạch (full/dates: gồm cả lần
-  quét chung), `fingerprint_seconds` riêng bước fingerprint, `build_seconds` khử trùng + đếm
-  (tăng dần: gồm đọc tháng đổi), `write_seconds` từ sau kế hoạch tới khi ghi xong trạng thái.
+- Dựng lại theo LÔ tối đa `MONTHS_PER_BATCH` = 12 tháng liên tiếp (cả full, --dates và tăng dần):
+  mỗi lô chỉ đọc raw của tháng mình, chiếu + union, chia theo (symbol, bar_ts), persist
+  (MEMORY_AND_DISK), khử trùng, ghi phân vùng rồi nhả cache trước lô sau. Không persist cả bảng
+  nên bộ nhớ executor theo kích thước lô (39 tháng một lần: ~3,6 GiB RSS mỗi executor).
+- `--full`/`--dates` (và lần đầu chưa có trạng thái): lô theo các tháng có thể có đầu vào (tên thư
+  mục raw: `year=Y` -> 12 tháng của Y) hoặc tháng ép; raw của lô đọc MỘT lần, fingerprint ghi vào
+  trạng thái và clean cùng lấy từ lần quét đó. Chạy tăng dần quét tháng ứng viên (không persist)
+  để so fingerprint, rồi chỉ đọc lại tháng đổi để dựng theo lô.
+- Trạng thái ghi một lần sau khi mọi lô xong; lô lỗi giữa chừng để trạng thái cũ, lượt sau tự dựng
+  lại phần còn lệch. Khoá ghi giữ liên tục từ lệnh ghi của lô đầu tới khi ghi xong trạng thái, nên
+  reader không bao giờ thấy nửa mới nửa cũ giữa các lô.
+- JSON kết quả: số đếm cộng qua các lô, `shuffle_partitions` lớn nhất qua các lô, `batches` (số
+  lô), `batch_months` (tháng của từng lô). Thời gian: `detect_seconds` tới khi có kế hoạch
+  (full/dates: gồm đọc + quét + fingerprint của mọi lô), `fingerprint_seconds` riêng bước
+  fingerprint, `build_seconds` khử trùng + đếm (tăng dần: gồm đọc tháng đổi), `write_seconds`
+  phần dựng + ghi sau kế hoạch tới khi ghi xong trạng thái.
 
 ## Khoá
 

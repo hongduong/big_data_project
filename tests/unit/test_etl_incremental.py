@@ -58,6 +58,43 @@ def test_month_ranges_merge_consecutive_across_year():
     assert inc.month_last_day("2024-02") == "2024-02-29"
 
 
+def _months(first_year, first_month, n):
+    out, y, m = [], first_year, first_month
+    for _ in range(n):
+        out.append(f"{y:04d}-{m:02d}")
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def test_split_batches_chronological_groups_of_at_most_size():
+    ms = _months(2023, 9, 39)  # 39 tháng như bảng thật
+    got = inc.split_batches(reversed(ms), 12)
+    assert [len(b) for b in got] == [12, 12, 12, 3]
+    assert [m for b in got for m in b] == ms  # đủ, đúng thứ tự, không chồng lấn
+    assert got[0][0] == "2023-09" and got[-1][-1] == "2026-11"
+
+
+def test_split_batches_small_empty_and_duplicates():
+    assert inc.split_batches([], 12) == []
+    assert inc.split_batches(["2026-03", "2026-01-05", "2026-01"], 12) == [["2026-01", "2026-03"]]
+    assert inc.split_batches(_months(2026, 1, 12), 12) == [_months(2026, 1, 12)]  # đúng 12: 1 lô
+    assert inc.split_batches(_months(2025, 12, 13), 12) == [
+        _months(2025, 12, 12),
+        ["2026-12"],
+    ]
+    assert inc.split_batches(["2026-02", "2026-01", "2025-12"], 1) == [
+        ["2025-12"],
+        ["2026-01"],
+        ["2026-02"],
+    ]
+
+
+@pytest.mark.parametrize("size", [0, -1])
+def test_split_batches_rejects_non_positive_size(size):
+    with pytest.raises(ValueError):
+        inc.split_batches(["2026-01"], size)
+
+
 def test_months_of_dir_history_year_is_twelve_months():
     got = inc.months_of_dir(H, "source=vci/year=2025")
     assert got == [f"2025-{m:02d}" for m in range(1, 13)]

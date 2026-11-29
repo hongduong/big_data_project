@@ -696,3 +696,165 @@ def test_shuffle_partitions_follow_input_rows(spark, tmp_path, monkeypatch):
     assert r["shuffle_partitions"] == mod.shuffle_partitions_for(8, base_parts) > base_parts
     assert r["clean_rows"] == 8
     assert int(spark.conf.get(mod.SHUFFLE_KEY)) == base_parts
+
+
+# ---------------------------------------------------------------- dựng lại theo lô
+
+
+def _batch_inputs():
+    """Raw 4 tháng 2026 (history + streaming): trùng nến giữa hai nguồn, nến 00:00 giờ VN đầu
+    tháng 2 (UTC còn tháng 1), dòng thiếu trường, replay không run id."""
+    jan, feb, mar, apr = (utc(2026, m, 5, 3, 0) for m in (1, 2, 3, 4))
+    edge = utc(2026, 1, 31, 17, 0)  # 00:00 VN 1/2
+    hist = [
+        hist_row("FPT", jan),
+        hist_row("FPT", edge, c=101.0),
+        hist_row("VNM", feb, source="vci"),
+        hist_row("HPG", mar),
+        hist_row("HPG", apr, c=99.0),
+    ]
+    bad = raw_row("BAD", feb)
+    bad["close"] = None
+    stream = {
+        "2026-01-05": [raw_row("FPT", jan, source="kbs", c=1.0), raw_row("VNM", jan)],
+        "2026-02-05": [
+            raw_row("VNM", feb, kafka=7, c=2.0),  # history thắng
+            raw_row("SSI", feb, source="replay", run_id=None, c=3.0),  # bản tin thử
+            bad,
+        ],
+        "2026-04-05": [raw_row("SSI", apr, source="replay", run_id="r-1")],
+    }
+    return hist, stream
+
+
+def _write_batch_inputs(spark, base_dir, hist, stream):
+    _write_hist(spark, base_dir, hist)
+    for day, rows in stream.items():
+        _write_stream(spark, base_dir, rows, day)
+
+
+def _clean_rows(spark, base_dir):
+    df = spark.read.parquet(f"file://{base_dir}/clean/intraday_1m")
+    return sorted(map(tuple, df.select(*sorted(df.columns)).collect()))
+
+
+_SAME_KEYS = (
+    "raw_rows",
+    "history_rows",
+    "stream_rows",
+    "clean_rows",
+    "clean_from_history",
+    "clean_from_stream_real",
+    "clean_from_replay",
+    "rejected",
+    "dropped_untagged_replay",
+    "partitions",
+    "clean_by_source",
+    "months_rebuilt",
+    "orphan_months",
+    "clean_rows_total",
+)
+
+
+def test_batched_rebuild_matches_single_batch(spark, tmp_path, monkeypatch):
+    """Lô nhỏ (full + incremental): clean, số đếm và trạng thái y hệt một lô; khoá giữ một lần
+    cho cả lượt; lượt sau không dựng lại gì."""
+    import time
+
+    from stocklake.etl.raw_to_clean import _incremental as inc
+    from stocklake.etl.raw_to_clean import intraday as mod
+
+    _new_locks()
+    one, many = tmp_path / "one", tmp_path / "many"
+    hist, stream = _batch_inputs()
+    for d in (one, many):
+        _write_batch_inputs(spark, d, hist, stream)
+    year = [f"2026-{m:02d}" for m in range(1, 13)]  # history year=2026 -> 12 tháng có thể
+
+    # 1. full: một lô vs lô 2 tháng (qua hằng số module).
+    lock_one, lock_many = CountingLockFs(), CountingLockFs()
+    r1 = _run(spark, one, lock_one, full=True, months_per_batch=100)
+    monkeypatch.setattr(mod, "MONTHS_PER_BATCH", 2)
+    r2 = _run(spark, many, lock_many, full=True)
+    assert r1["batches"] == 1 and r1["batch_months"] == [year]
+    assert r2["batches"] == 6 and r2["batch_months"] == inc.split_batches(year, 2)
+    assert r2["months_rebuilt"] == ["2026-01", "2026-02", "2026-03", "2026-04"]
+    assert {k: r2[k] for k in _SAME_KEYS} == {k: r1[k] for k in _SAME_KEYS}
+    assert (r2["rejected"], r2["dropped_untagged_replay"], r2["partitions"]) == (1, 1, 4)
+    assert r2["shuffle_partitions"] >= 1 and r2["state_written"]
+    assert lock_many.writer_acquired == 1 and r2["lock_lost"] is False
+    assert lock_many.inner.files == {} and _no_heartbeat_left()
+    assert int(spark.conf.get(mod.SHUFFLE_KEY)) == 2
+    assert _clean_rows(spark, many) == _clean_rows(spark, one)
+    st1, st2 = _state(one), _state(many)
+    for k in ("fingerprint", "clean_rows"):
+        assert {m: e[k] for m, e in st2["months"].items()} == {
+            m: e[k] for m, e in st1["months"].items()
+        }
+    assert st2["horizon_ms"] > 0 and st2["inputs"] == st1["inputs"]
+
+    # 2. Không đổi gì -> không dựng lại, không lô nào, không đụng file.
+    before = _clean_files(many)
+    r = _run(spark, many, lock_many)
+    assert r["mode"] == "incremental" and r["months_candidates"] == 0
+    assert r["months_rebuilt"] == [] and r["batches"] == 0 and r["batch_months"] == []
+    assert lock_many.writer_acquired == 1 and _clean_files(many) == before
+
+    # 3. incremental: thư mục history year=2026 đổi -> cả 12 tháng là ứng viên, so fingerprint
+    # với trạng thái do full theo lô ghi; chỉ tháng 1 và 3 đổi -> lô 1 tháng -> 2 lô.
+    time.sleep(1.1)
+    extra = [hist_row("ACB", utc(2026, 1, 6, 3, 0)), hist_row("ACB", utc(2026, 3, 6, 3, 0))]
+    for d in (one, many):
+        _write_hist(spark, d, extra)
+    r1 = _run(spark, one, lock_one, months_per_batch=100)
+    r2 = _run(spark, many, lock_many, months_per_batch=1)
+    assert r1["months_rebuilt"] == r2["months_rebuilt"] == ["2026-01", "2026-03"]
+    assert r1["batches"] == 1 and r2["batches"] == 2 and r2["months_candidates"] == 12
+    assert r2["batch_months"] == [["2026-01"], ["2026-03"]]
+    assert {k: r2[k] for k in _SAME_KEYS} == {k: r1[k] for k in _SAME_KEYS}
+    assert lock_many.writer_acquired == 2
+    assert _clean_rows(spark, many) == _clean_rows(spark, one)
+    assert {m: e["fingerprint"] for m, e in _state(many)["months"].items()} == {
+        m: e["fingerprint"] for m, e in _state(one)["months"].items()
+    }
+
+    # 4. Lượt sau: không còn gì để dựng.
+    r = _run(spark, many, lock_many, months_per_batch=1)
+    assert r["months_rebuilt"] == [] and lock_many.writer_acquired == 2
+
+
+def test_batch_failure_keeps_old_state_and_next_run_repairs(spark, tmp_path, monkeypatch):
+    """Lô 2 lỗi: lô 1 đã ghi, trạng thái không ghi; lượt sau (vẫn full) dựng lại đủ."""
+    from stocklake.etl.raw_to_clean import intraday as mod
+
+    _new_locks()
+    hist, stream = _batch_inputs()
+    _write_batch_inputs(spark, tmp_path, hist, stream)
+    real = mod.write_partitioned
+    calls = []
+
+    def fail_second(*a, **k):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("lỗi giả ở lô 2")
+        return real(*a, **k)
+
+    monkeypatch.setattr(mod, "write_partitioned", fail_second)
+    locks = CountingLockFs()
+    with pytest.raises(RuntimeError, match="lô 2"):
+        _run(spark, tmp_path, locks, full=True, months_per_batch=2)
+    root = tmp_path / "clean" / "intraday_1m"
+    assert not (root / "_build_state.json").exists()
+    assert (root / "year=2026" / "month=1").exists()  # lô 1 (tháng 1-2) đã ghi
+    assert locks.inner.files == {} and _no_heartbeat_left()  # khoá đã nhả
+    assert int(spark.conf.get(mod.SHUFFLE_KEY)) == 2
+
+    monkeypatch.setattr(mod, "write_partitioned", real)
+    r = _run(spark, tmp_path, locks, months_per_batch=2)
+    assert r["mode"] == "full" and r["months_rebuilt"] == [
+        "2026-01",
+        "2026-02",
+        "2026-03",
+        "2026-04",
+    ]
+    assert r["state_written"] and _run(spark, tmp_path, locks)["months_rebuilt"] == []

@@ -106,6 +106,18 @@ def month_ranges(months: Iterable[str]) -> list[tuple[str, str]]:
     return out
 
 
+def split_batches(months: Iterable[str], size: int) -> list[list[str]]:
+    """Chia tháng (chuẩn hoá, theo thứ tự thời gian, bỏ trùng) thành các nhóm liên tiếp <= `size`.
+
+    Nhóm cuối có thể ngắn hơn; rỗng -> []. Dùng để dựng lại clean từng lô tháng.
+    """
+    size = int(size)
+    if size < 1:
+        raise ValueError(f"Kích thước lô phải >= 1: {size!r}")
+    ms = normalise_months(months)
+    return [ms[i : i + size] for i in range(0, len(ms), size)]
+
+
 def month_last_day(month: str) -> str:
     y, m = int(month[:4]), int(month[5:7])
     return f"{month}-{calendar.monthrange(y, m)[1]:02d}"

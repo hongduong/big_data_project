@@ -13,14 +13,22 @@ Quyết định:
   raw của CẢ HAI bảng trong tháng đó (tháng theo giờ VN của bar_ts).
 - Chạy tăng dần: chỉ dựng lại tháng có đầu vào thay đổi (trạng thái `_build_state.json` cạnh
   bảng, logic thuần ở `_incremental.py`); lệnh ghi giữ khoá ghi `clean.intraday_1m`.
-- full/--dates (mọi tháng quét đều dựng lại): raw đọc MỘT lần (`_scan`, persist), fingerprint
-  và clean cùng lấy từ lần quét đó.
+- Dựng lại theo LÔ tối đa `MONTHS_PER_BATCH` tháng liên tiếp: mỗi lô chỉ đọc raw của các tháng
+  của nó, quét (`_scan`, persist), khử trùng, ghi phân vùng rồi nhả hết cache trước lô sau. Không
+  bao giờ persist cả bảng nên bộ nhớ đỉnh của executor theo kích thước lô, không theo cả bảng.
+  Khử trùng theo (symbol, bar_ts) và mỗi bar_ts thuộc đúng một tháng nên chia lô theo tháng
+  không đổi kết quả.
+- full/--dates (mọi tháng quét đều dựng lại): lô theo các tháng có thể có đầu vào (tên thư mục
+  raw) hoặc tháng ép; raw của mỗi lô đọc MỘT lần, fingerprint và clean cùng lấy từ lần quét đó.
+  incremental: fingerprint các tháng ứng viên (không persist), lập kế hoạch, rồi dựng lại các
+  tháng đổi theo lô.
 """
 
 from __future__ import annotations
 
 import math
 import time
+from contextlib import ExitStack
 from typing import TYPE_CHECKING, Any
 
 from stocklake.common.logging import get_logger
@@ -66,6 +74,11 @@ ROWS_PER_FILE = 4_000_000
 SHUFFLE_KEY = "spark.sql.shuffle.partitions"
 ROWS_PER_SHUFFLE_PARTITION = 500_000
 MAX_SHUFFLE_PARTITIONS = 240
+# Số tháng tối đa mỗi lô dựng lại. Đo trên executor heap 3g / container 4 GiB: dựng lại 39 tháng
+# (27,8 triệu dòng raw) trong một lần lên ~3,6 GiB RSS, 11 tháng ~3,0 GiB, 1 tháng 1,3–1,5 GiB;
+# 12 tháng (~1 năm, ~8–9 triệu dòng raw) giữ dưới giới hạn container và vẫn chỉ một lô cho lượt
+# tăng dần thường gặp. Tăng nếu executor nhiều bộ nhớ hơn, giảm nếu bảng dày hơn (nhiều mã hơn).
+MONTHS_PER_BATCH = 12
 
 
 def _valid_expr():
@@ -433,6 +446,8 @@ def _empty_result(mode: str) -> dict[str, Any]:
         "months_candidates": 0,
         "months_rebuilt": [],
         "months_skipped": 0,
+        "batches": 0,
+        "batch_months": [],
         "orphan_months": [],
         "clean_rows_total": None,
         "state_written": False,
@@ -444,6 +459,30 @@ def _empty_result(mode: str) -> dict[str, Any]:
         "write_seconds": 0.0,
         "total_seconds": 0.0,
     }
+
+
+# Khoá số đếm `_scan`/`_build` ghi cho một lô; cộng dồn qua các lô vào kết quả.
+_BATCH_SUM_KEYS = (
+    "raw_rows",
+    "history_rows",
+    "stream_rows",
+    "rejected",
+    "dropped_untagged_replay",
+    "clean_rows",
+    "clean_from_history",
+    "clean_from_stream_real",
+    "clean_from_replay",
+    "partitions",
+)
+
+
+def _add_batch(result: dict[str, Any], part: dict[str, Any]) -> None:
+    """Cộng số đếm của một lô vào kết quả (các lô rời nhau về tháng nên tổng = cả lượt)."""
+    for k in _BATCH_SUM_KEYS:
+        result[k] += int(part.get(k, 0) or 0)
+    by_source = result["clean_by_source"]
+    for s, n in part.get("clean_by_source", {}).items():
+        by_source[s] = by_source.get(s, 0) + int(n)
 
 
 def _scan(stream, history, result: dict[str, Any]) -> DataFrame | None:
@@ -532,6 +571,7 @@ def run_intraday_raw_to_clean(
     *,
     base: str = DATA_BASE,
     safety_lag_s: float = inc.SAFETY_LAG_S,
+    months_per_batch: int | None = None,
 ) -> dict[str, Any]:
     """Dựng clean.intraday_1m (phân vùng year, month) từ history + streaming raw.
 
@@ -540,17 +580,39 @@ def run_intraday_raw_to_clean(
     - `full=True`, hoặc chưa có/hỏng/khác phiên bản trạng thái: dựng lại mọi tháng, viết lại
       trạng thái.
     - `dates`: ép dựng lại các tháng chứa những ngày này, bất kể fingerprint.
-    full/dates: mọi tháng quét đều dựng lại nên raw chỉ đọc một lần; fingerprint (để ghi trạng
-    thái) và clean cùng lấy từ lần quét đó. incremental: quét tháng ứng viên để so fingerprint,
-    rồi chỉ đọc lại tháng đổi để dựng.
+    Dựng lại theo lô <= `months_per_batch` tháng liên tiếp (mặc định `MONTHS_PER_BATCH`): mỗi lô
+    đọc raw của các tháng của nó, quét (persist), khử trùng, ghi phân vùng rồi nhả cache.
+    - full/dates: lô theo các tháng có thể có đầu vào (theo tên thư mục raw, kể cả tháng rỗng như
+      các tháng chưa tới của năm hiện tại) hoặc theo tháng ép. Raw mỗi lô đọc MỘT lần; fingerprint
+      (để ghi trạng thái) và clean cùng lấy từ lần quét đó; kế hoạch (tháng dựng lại, mồ côi) chốt
+      sau lô cuối.
+    - incremental: fingerprint tháng ứng viên trong một lượt quét không persist, lập kế hoạch, rồi
+      chỉ đọc lại tháng đổi để dựng, theo lô.
     Mỗi tháng dựng lại từ MỌI dòng raw của cả hai bảng trong tháng (ghi đè phân vùng động thay cả
     tháng). Tháng mồ côi (hết đầu vào) chỉ báo cáo, không xoá.
     `lock_fs`: None -> khoá trên HDFS; False -> không khoá (test); hoặc một LockFs.
-    Trạng thái chỉ ghi SAU khi lệnh ghi Spark thành công. Khoá mất trong lúc ghi -> `lock_lost`.
-    Thời gian: detect = tới khi có kế hoạch (full/dates: gồm cả lần quét chung); fingerprint =
-    riêng bước tính fingerprint; build = khử trùng + đếm (incremental: gồm đọc tháng đổi);
-    write = từ sau kế hoạch tới khi ghi xong trạng thái (gồm build).
+    Khoá ghi lấy ngay trước lệnh ghi của lô đầu tiên có dữ liệu và giữ qua mọi lô sau tới khi ghi
+    xong trạng thái (lý do: chú thích trong thân hàm). Khoá mất giữa chừng -> `lock_lost`.
+
+    Hỏng giữa chừng: trạng thái chỉ ghi MỘT lần, sau khi mọi lô đã ghi xong. Lô lỗi để trạng thái
+    cũ nguyên vẹn; phân vùng của các lô trước đó đã chứa clean dựng từ raw hiện tại. Lượt sau:
+    chưa có trạng thái -> lại full; có trạng thái -> horizon chưa dời nên tháng có raw đổi vẫn là
+    ứng viên, fingerprint khác trạng thái cũ -> dựng lại (thừa nhưng đúng); tháng raw không đổi có
+    clean trùng với cái trạng thái cũ mô tả. Không bao giờ có tháng được ghi nhận là đã dựng mà
+    phân vùng chưa ghi: lô không ra clean cho đủ tháng trong kế hoạch (raw biến mất giữa chừng)
+    -> không ghi trạng thái.
+
+    Thời gian (cộng qua các lô): detect = tới khi có kế hoạch (full/dates: gồm đọc + quét +
+    fingerprint của mọi lô); fingerprint = riêng bước tính fingerprint; build = khử trùng + đếm
+    (incremental: gồm đọc + quét tháng đổi); write = phần sau kế hoạch (full/dates: sau
+    fingerprint của từng lô) tới khi ghi xong trạng thái (gồm build).
+    Số đếm (raw_rows, clean_rows, clean_by_source, partitions...) cộng qua các lô;
+    `shuffle_partitions` = lớn nhất qua các lô; `batches` = số lô, `batch_months` = tháng của
+    từng lô.
     """
+    size = MONTHS_PER_BATCH if months_per_batch is None else int(months_per_batch)
+    if size < 1:
+        raise ValueError(f"months_per_batch phải >= 1: {months_per_batch!r}")
     t0 = time.monotonic()
     forced = inc.normalise_months(dates) if dates else []
     files = HadoopFiles(spark)
@@ -569,109 +631,180 @@ def run_intraday_raw_to_clean(
     result = _empty_result(mode)
     candidates = inc.candidate_months(dirs, prev) if mode == inc.MODE_INCREMENTAL else {}
     to_fp = inc.months_to_fingerprint(mode, prev, candidates, clean_months, forced)
+    horizon = inc.compute_horizon(probe_ms, dirs, int(safety_lag_s * 1000))
+    # full/dates: mọi tháng quét đều dựng lại -> fingerprint lấy từ lần quét của từng lô.
+    scan_all = mode != inc.MODE_INCREMENTAL
 
-    scan = best = None
     base_parts = int(spark.conf.get(SHUFFLE_KEY))
+    cached: list[DataFrame] = []  # khung đang persist của lô hiện tại
 
-    def tune(stream, history) -> None:
-        _, result["shuffle_partitions"] = _tune_shuffle(spark, stream, history, base_parts)
+    def release() -> None:
+        while cached:
+            cached.pop().unpersist()
 
-    try:
-        if mode == inc.MODE_INCREMENTAL:
-            stream, history = _read_inputs(spark, to_fp, base)
-            if stream is not None or history is not None:
-                tune(stream, history)
-            t_fp = time.monotonic()
-            fps = month_fingerprints(stream, history)
-        else:
-            # Mọi tháng quét đều dựng lại: một lần quét cho cả fingerprint lẫn clean.
-            stream, history = _read_inputs(spark, to_fp, base)
-            if stream is not None or history is not None:
-                tune(stream, history)
-                scan = _scan(stream, history, result)
-            t_fp = time.monotonic()
-            fps = scan_fingerprints(scan) if scan is not None else {}
-        result["fingerprint_seconds"] = round(time.monotonic() - t_fp, 3)
-        plan = inc.decide(mode, prev, to_fp, fps, clean_months, inc.possible_months(dirs), forced)
-        horizon = inc.compute_horizon(probe_ms, dirs, int(safety_lag_s * 1000))
+    def tune(stream, history) -> int:
+        return _tune_shuffle(spark, stream, history, base_parts)[1]
+
+    plan: inc.Plan | None = None
+
+    def report_plan() -> None:
         result["months_candidates"] = len(plan.compared)
         result["orphan_months"] = plan.orphans
-        result["detect_seconds"] = round(time.monotonic() - t0, 3)
         if candidates:
             log.info("tháng ứng viên: %s", candidates)
         log.info("kế hoạch: mode=%s dựng lại=%s mồ côi=%s", mode, plan.reasons, plan.orphans)
 
-        def finish(state: dict[str, Any] | None) -> dict[str, Any]:
-            known = state if state is not None else prev
-            result["clean_rows_total"] = inc.clean_rows_total(known)
-            live = set(inc.live_months(known)) | set(plan.rebuild)
-            result["months_total"] = len(live)
-            result["months_rebuilt"] = list(plan.rebuild)
-            result["months_skipped"] = len(live - set(plan.rebuild))
-            result["total_seconds"] = round(time.monotonic() - t0, 3)
-            log.info("intraday raw->clean: %s", result)
-            return result
+    def finish(state: dict[str, Any] | None) -> dict[str, Any]:
+        known = state if state is not None else prev
+        result["clean_rows_total"] = inc.clean_rows_total(known)
+        live = set(inc.live_months(known)) | set(plan.rebuild)
+        result["months_total"] = len(live)
+        result["months_rebuilt"] = list(plan.rebuild)
+        result["months_skipped"] = len(live - set(plan.rebuild))
+        result["batches"] = len(result["batch_months"])
+        result["total_seconds"] = round(time.monotonic() - t0, 3)
+        log.info("intraday raw->clean: %s", result)
+        return result
 
-        def new_state(by_month: dict[str, int]) -> dict[str, Any] | None:
-            return inc.next_state(
-                prev,
-                plan,
-                fps,
-                by_month,
-                horizon_ms=horizon,
-                probe_ms=probe_ms,
-                dirs=dirs,
-                run_id=run_id,
-                now_iso=inc.now_iso(),
+    def new_state(by_month: dict[str, int]) -> dict[str, Any] | None:
+        return inc.next_state(
+            prev,
+            plan,
+            fps,
+            by_month,
+            horizon_ms=horizon,
+            probe_ms=probe_ms,
+            dirs=dirs,
+            run_id=run_id,
+            now_iso=inc.now_iso(),
+        )
+
+    def save(state: dict[str, Any] | None) -> dict[str, Any] | None:
+        if state is None:
+            log.warning("--dates khi chưa có trạng thái: không ghi trạng thái (lượt sau chạy full)")
+            return None
+        if mode != inc.MODE_FULL:
+            state = inc.merge_state(inc.parse_state(files.read_text(state_path)), state, plan)
+        files.write_text_atomic(state_path, inc.dump_state(state))
+        result["state_written"] = True
+        return state
+
+    try:
+        fps: dict[str, dict[str, dict[str, Any]]] = {}
+        fp_s = 0.0
+        if scan_all:
+            months = sorted(inc.possible_months(dirs)) if to_fp is None else list(to_fp)
+            groups = inc.split_batches(months, size)
+        else:
+            stream, history = _read_inputs(spark, to_fp, base)
+            if stream is not None or history is not None:
+                result["shuffle_partitions"] = tune(stream, history)
+            t_fp = time.monotonic()
+            fps = month_fingerprints(stream, history)
+            fp_s = time.monotonic() - t_fp
+            plan = inc.decide(
+                mode, prev, to_fp, fps, clean_months, inc.possible_months(dirs), forced
             )
+            report_plan()
+            groups = inc.split_batches(plan.rebuild, size)
+        detect_s = time.monotonic() - t0
 
-        def save(state: dict[str, Any] | None) -> dict[str, Any] | None:
-            if state is None:
-                log.warning(
-                    "--dates khi chưa có trạng thái: không ghi trạng thái (lượt sau chạy full)"
-                )
-                return None
-            if mode != inc.MODE_FULL:
-                state = inc.merge_state(inc.parse_state(files.read_text(state_path)), state, plan)
-            files.write_text_atomic(state_path, inc.dump_state(state))
-            result["state_written"] = True
-            return state
-
-        if not plan.rebuild:
-            state = None
-            if inc.needs_state_write(plan, prev, candidates, dirs):
-                # Chỉ dời horizon / đánh dấu mồ côi: file nhỏ, không đụng dữ liệu -> không lấy khoá.
-                state = save(new_state({}))
-            return finish(state)
-
-        # --- dựng lại
-        t1 = time.monotonic()
+        # --- dựng lại theo lô
+        # Khoá ghi: lấy trước lệnh ghi của lô đầu (lô đầu dựng xong ngoài khoá như trước) và giữ
+        # tới khi ghi xong trạng thái, KHÔNG nhả giữa các lô. `write_partitioned` ghi đè phân vùng
+        # động: mỗi lệnh ghi chỉ thay các tháng có trong lô, tháng khác giữ nguyên. Nhả khoá giữa
+        # các lô thì reader (DQ, dashboard) có thể thấy vài tháng mới, vài tháng cũ, vd giá của
+        # một mã vừa được nguồn điều chỉnh lại toàn bộ lịch sử: tháng đã điều chỉnh nằm cạnh tháng
+        # chưa điều chỉnh -> chuỗi giá gãy. Giữ suốt thì reader vẫn thấy tất cả cũ hoặc tất cả mới
+        # cho các tháng của lượt chạy, như khi ghi một lần. Đổi lại reader chờ lâu hơn (cả phần
+        # dựng của các lô sau); heartbeat gia hạn khoá nên TTL không giới hạn thời gian giữ.
         by_month: dict[str, int] = {}
-        if scan is None:  # incremental: chỉ đọc các tháng đổi
-            stream, history = _read_inputs(spark, plan.rebuild, base)
-            if stream is None and history is None:  # raw biến mất giữa chừng
-                log.warning("Không còn raw cho các tháng %s", plan.rebuild)
-                return finish(None)
-            tune(stream, history)
-            scan = _scan(stream, history, result)
-        if scan is not None:
-            best, by_month = _build(scan, result)
-            scan.unpersist()  # best đã vật chất hoá: nhả bộ nhớ trước lệnh ghi
-            scan = None
-        result["build_seconds"] = round(time.monotonic() - t1, 3)
+        batch_parts: list[int] = []
+        complete = True
+        handle = None
         state = None
-        if best is not None:
-            clean = select_contract(best, CLEAN)
-            n_files = _files_per_partition(result["clean_rows"], result["partitions"])
-            with clean_write_lock(spark, CLEAN.name, lock_fs) as handle:
-                result["lock_waited_s"] = round(float(handle.waited_s), 3)
-                write_partitioned(spark, clean, clean_root, CLEAN.partition_by, n_files)
-                state = save(new_state(by_month))
+        build_s = write_s = 0.0
+        with ExitStack() as stack:
+            for i, months in enumerate(groups, 1):
+                t_b = time.monotonic()
+                part: dict[str, Any] = {}
+                result["batch_months"].append(list(months))
+                stream, history = _read_inputs(spark, months, base)
+                scan = None
+                if stream is not None or history is not None:
+                    # Phân vùng xáo trộn theo số dòng raw của riêng lô này.
+                    batch_parts.append(tune(stream, history))
+                    scan = _scan(stream, history, part)
+                if scan is not None:
+                    cached.append(scan)
+                if scan_all:
+                    t_fp = time.monotonic()
+                    got = scan_fingerprints(scan) if scan is not None else {}
+                    fp_s += time.monotonic() - t_fp
+                    fps.update(got)
+                    want = {m for m, f in got.items() if inc.has_rows(f)}
+                    detect_s += time.monotonic() - t_b
+                    t_b = time.monotonic()
+                else:
+                    want = set(months)
+                best, rows = None, {}
+                if scan is not None:
+                    best, rows = _build(scan, part)
+                    release()  # best đã vật chất hoá: nhả scan trước lệnh ghi
+                    if best is not None:
+                        cached.append(best)
+                build_s += time.monotonic() - t_b
+                missing = sorted(want - set(rows))
+                if missing:  # raw biến mất giữa chừng: không được ghi nhận tháng này là đã dựng
+                    complete = False
+                    log.warning("Lô %d không ra clean cho các tháng %s", i, missing)
+                if best is not None:
+                    if handle is None:
+                        handle = stack.enter_context(clean_write_lock(spark, CLEAN.name, lock_fs))
+                        result["lock_waited_s"] = round(float(handle.waited_s), 3)
+                    n_files = _files_per_partition(part["clean_rows"], part["partitions"])
+                    clean = select_contract(best, CLEAN)
+                    write_partitioned(spark, clean, clean_root, CLEAN.partition_by, n_files)
+                    by_month.update(rows)
+                release()
+                _add_batch(result, part)
+                write_s += time.monotonic() - t_b
+                log.info(
+                    "lô %d/%d %s..%s: raw=%s clean=%s",
+                    i,
+                    len(groups),
+                    months[0],
+                    months[-1],
+                    part.get("raw_rows", 0),
+                    part.get("clean_rows", 0),
+                )
+
+            if batch_parts:
+                result["shuffle_partitions"] = max(batch_parts)
+            if scan_all:
+                plan = inc.decide(
+                    mode, prev, to_fp, fps, clean_months, inc.possible_months(dirs), forced
+                )
+                report_plan()
+            result["detect_seconds"] = round(detect_s, 3)
+            result["fingerprint_seconds"] = round(fp_s, 3)
+
+            t_s = time.monotonic()
+            if not plan.rebuild:
+                # Không ghi phân vùng nào (chưa lấy khoá): chỉ dời horizon / đánh dấu mồ côi.
+                if inc.needs_state_write(plan, prev, candidates, dirs):
+                    state = save(new_state({}))
+            elif complete:
+                state = save(new_state(by_month))  # vẫn trong khoá nếu đã ghi
+            else:
+                log.warning("Dựng lại chưa đủ tháng: không ghi trạng thái (lượt sau dựng lại)")
+            write_s += time.monotonic() - t_s
+        if handle is not None:
             report_lock_lost(handle, result)
-        result["write_seconds"] = round(time.monotonic() - t1, 3)
+        if plan.rebuild:
+            result["build_seconds"] = round(build_s, 3)
+            result["write_seconds"] = round(write_s, 3)
         return finish(state)
     finally:
         spark.conf.set(SHUFFLE_KEY, str(base_parts))
-        for df in (best, scan):
-            if df is not None:
-                df.unpersist()
+        release()
