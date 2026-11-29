@@ -15,6 +15,11 @@
 #                    exclude_from (tuỳ chọn, mặc định rỗng = không loại khỏi kiểm tra nào;
 #                    giá trị hợp lệ: volume_minute_gt_daily — loại khỏi kiểm tra cứng
 #                    intraday_volume_days_minute_gt_daily)
+#   known_price_basis_diffs: symbol (viết hoa), start/end (YYYY-MM-DD, start null = từ đầu dữ
+#                    liệu), ratio (giá đóng cửa nến phút cuối ngày / giá đóng cửa nến ngày, > 0,
+#                    khác 1), label, note — đoạn mà hai bảng của nguồn ở hai hệ số điều chỉnh giá
+#                    khác nhau; chỉ dùng để gắn `note` vào kết quả của phép so giá đóng cửa (chỉ
+#                    đo), không loại gì khỏi kết luận
 
 known_periods:
   # BSR: kiểm trên clean/intraday_1m ngày 24/11/2026 — nến ngoài mẫu HOSE (trước 09:15,
@@ -414,6 +419,22 @@ known_source_gaps:
     note: >-
       Nguồn VCI không có nến phút cho 11 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
       (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  # Gọi lại VCI ngày 29/11/2026 cho đúng 18 (mã, ngày) này của SPM và HAS: nguồn không trả nến
+  # phút nào (3 ngày đối chứng của mỗi mã thì trả đúng số nến đang lưu).
+  - symbol: SPM
+    dates: [2023-09-14, 2023-09-19, 2023-09-27, 2023-09-29, 2023-10-03,
+            2023-11-22, 2023-12-08, 2023-12-11, 2023-12-13, 2023-12-14]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 10 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
+  - symbol: HAS
+    dates: [2023-09-13, 2023-10-03, 2023-10-05, 2023-10-12,
+            2023-11-13, 2023-11-23, 2023-12-15, 2024-01-09]
+    label: nguon_khong_co_nen_phut
+    note: >-
+      Nguồn VCI không có nến phút cho 8 ngày này dù nến ngày có khối lượng từ 100 cổ phiếu
+      (kiểm 29/11/2026). Khoảng trống đã biết của nguồn; dữ liệu giữ nguyên ở raw và clean.
 
 known_anomalies:
   - date: 2024-11-15
@@ -467,3 +488,45 @@ known_anomalies:
       nguyên ở raw và clean.
     status: loại khỏi kiểm tra cứng volume phút > ngày (quyết định 28/11/2026)
     exclude_from: [volume_minute_gt_daily]
+
+known_price_basis_diffs:
+  # Đối chiếu VNDirect ngày 29/11/2026 (Planning quyết định 13): cả 4 mã có ngày giao dịch không
+  # hưởng quyền 09/11/2026. Nến phút VCI đã áp sự kiện này (khớp adClose của VNDirect), nến ngày
+  # VCI CHƯA áp, nên tới hết 06/11/2026 nến ngày cao hơn nến phút đúng một hệ số. Chờ nguồn sửa:
+  # khi VCI áp hệ số vào nến ngày, collector nến ngày tự phát hiện và tải lại; lúc đó xoá mục này.
+  - symbol: VBB
+    start: null
+    end: 2026-11-06
+    ratio: 0.9646
+    label: nen_ngay_chua_ap_dieu_chinh_2026_11_09
+    note: >-
+      Nến ngày VCI chưa áp sự kiện không hưởng quyền 09/11/2026 (giá tham chiếu thấp hơn giá
+      đóng cửa 06/11 là 450 đồng). Tới hết 06/11/2026: giá nến phút = 0,9646 lần giá nến ngày.
+      Nến ngày có một bước giảm giả tại 09/11/2026: loại hoặc xử lý phiên này khi tính lợi suất ngày.
+  - symbol: VFG
+    start: null
+    end: 2026-11-06
+    ratio: 0.9755
+    label: nen_ngay_chua_ap_dieu_chinh_2026_11_09
+    note: >-
+      Nến ngày VCI chưa áp sự kiện không hưởng quyền 09/11/2026 (giá tham chiếu thấp hơn giá
+      đóng cửa 06/11 là 1.000 đồng). Tới hết 06/11/2026: giá nến phút = 0,9755 lần giá nến ngày.
+      Nến ngày có một bước giảm giả tại 09/11/2026: loại hoặc xử lý phiên này khi tính lợi suất ngày.
+  - symbol: VNL
+    start: null
+    end: 2026-11-06
+    ratio: 0.963
+    label: nen_ngay_chua_ap_dieu_chinh_2026_11_09
+    note: >-
+      Nến ngày VCI chưa áp sự kiện không hưởng quyền 09/11/2026 (giá tham chiếu thấp hơn giá
+      đóng cửa 06/11 là 700 đồng). Tới hết 06/11/2026: giá nến phút = 0,963 lần giá nến ngày.
+      Nến ngày có một bước giảm giả tại 09/11/2026: loại hoặc xử lý phiên này khi tính lợi suất ngày.
+  - symbol: SFI
+    start: null
+    end: 2026-11-06
+    ratio: 0.96
+    label: nen_ngay_chua_ap_dieu_chinh_2026_11_09
+    note: >-
+      Nến ngày VCI chưa áp sự kiện không hưởng quyền 09/11/2026 (giá tham chiếu thấp hơn giá
+      đóng cửa 06/11 là 1.000 đồng). Tới hết 06/11/2026: giá nến phút = 0,96 lần giá nến ngày.
+      Nến ngày có một bước giảm giả tại 09/11/2026: loại hoặc xử lý phiên này khi tính lợi suất ngày.
