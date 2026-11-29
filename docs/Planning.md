@@ -807,10 +807,36 @@ Nhánh `main` giữ nguyên, không nhận file nào từ bước này.
       - Ba kịch bản rò rỉ KHÔNG làm chỉ số tăng rõ trên bộ feature này. Chia ngẫu nhiên chỉ nâng F1-macro ở validation (0,395 → 0,422), AUC không đổi; vĩ mô cùng ngày và chuẩn hoá cả ba tập thay đổi dưới 0,003. Lý do nhìn từ dữ liệu: feature vĩ mô là độ biến động 20 phiên nên lệch một ngày gần như không đổi giá trị; thống kê chuẩn hoá của 0,94 triệu dòng gần như bằng của tập train. Bài kiểm vẫn có ý nghĩa ở chỗ bộ kiểm tự động bắt được rò rỉ: kịch bản vĩ mô cùng ngày có 938.230 dòng dùng quan sát chưa có tại thời điểm dự đoán; ba kịch bản còn lại 0 dòng.
       - Persistence (đoán tăng nếu 5 phiên trước tăng) kém hơn cả lớp đa số về Accuracy và có AUC dưới 0,5: lợi suất 5 phiên có xu hướng đảo chiều nhẹ, khớp với hệ số âm của `ret_1d`, `ret_5d` trong mô hình.
 
+18. **Feature S&P 500 cho bài kiểm rò rỉ, tên ngành theo nguồn, chạy thử bốn bộ benchmark (29/11/2026).**
+    - ECO và HNA giữ `listed_date` của hồ sơ, không sửa. 25 mã dưới 250 phiên giữ trong curated và chưa lọc khỏi mô hình.
+    - Tên ngành: gọi 1 request VNDirect `/v4/industry_classification` (industryLevel 2), 19 ngành. 8 tên khớp bảng chép tay; 11 tên lệch đã sửa theo `vietnameseName` của nguồn (1700 Tài nguyên, 2300 Xây dựng & Vật liệu, 2700 Hàng hóa và dịch vụ công nghiệp, 3300 Ôtô & linh kiện phụ tùng, 3500 Thực phẩm & Đồ uống, 3700 Đồ dùng cá nhân và đồ gia dụng, 5300 Dịch vụ bán lẻ, 5500 Phương tiện truyền thông, 5700 Du lịch & Giải trí, 7500 Dịch vụ tiện ích, 9500 Công nghệ). Ghi chú ở quyết định 17 rằng 9500 đã khớp nguồn là sai.
+    - Feature mới `sp500_ret_1d` (cột mới trong contract `symbol_daily_features`): lợi suất 1 phiên của `^GSPC`. Bản sạch lấy as-of theo `available_at` của cả hai quan sát dùng để tính (<= 15:30 giờ VN ngày t); kịch bản rò rỉ 2 lấy theo cùng ngày lịch (`obs_date <= t`) cho cả `macro_vol_20d` lẫn `sp500_ret_1d`. `make curated`: 945.394 dòng, 0 vi phạm rò rỉ, `sp500_ret_1d` null 216 dòng. Không đổi siêu tham số hay cách chia tập.
+    - `make ml` sau khi thêm feature (68 giây):
+
+      | Kịch bản | Mô hình | Validation: Accuracy / F1-macro / AUC | Test: Accuracy / F1-macro / AUC |
+      |---|---|---|---|
+      | Sạch | Logistic Regression | 0,549 / 0,414 / 0,538 | 0,572 / 0,456 / 0,541 |
+      | Sạch | Lớp đa số | 0,540 / 0,351 / 0,500 | 0,564 / 0,361 / 0,500 |
+      | Sạch | Persistence | 0,481 / 0,478 / 0,463 | 0,488 / 0,480 / 0,462 |
+      | Rò rỉ 1: chia ngẫu nhiên | Logistic Regression | 0,547 / 0,432 / 0,534 | 0,545 / 0,430 / 0,537 |
+      | Rò rỉ 2: vĩ mô cùng ngày | Logistic Regression | 0,547 / 0,436 / 0,552 | 0,565 / 0,470 / 0,536 |
+      | Rò rỉ 3: chuẩn hoá cả ba tập | Logistic Regression | 0,549 / 0,414 / 0,538 | 0,572 / 0,457 / 0,541 |
+
+      - Kịch bản rò rỉ 2 giờ có chênh lệch nhưng không nhất quán: trên validation AUC +0,014 và F1-macro +0,022; trên test AUC −0,005, Accuracy −0,007, F1-macro +0,014. Mô hình có dùng tín hiệu rò rỉ (hệ số chuẩn hoá của S&P 0,053 ở bản sạch, 0,103 ở bản cùng ngày) nhưng không đủ để vượt bản sạch trên test. Rò rỉ 1 và 3 vẫn không làm chỉ số tăng. Báo cáo ghi đúng như vậy.
+      - Bộ kiểm tự động: kịch bản cùng ngày có 942.361 dòng dùng quan sát chưa có (938.230 do độ biến động vĩ mô, 914.167 do S&P); ba kịch bản còn lại 0 dòng.
+    - Benchmark: orchestrator chạy trên host (`benchmarks/<bộ>/run.py`, chỉ stdlib, dùng chung `benchmarks/common.py`), job Spark in JSON, kết quả ghi `benchmarks/results/<bộ>_<run_id>.json|csv` theo cột của `benchmark_results`. spark-driver mount thêm `./benchmarks` (chỉ đọc). Dữ liệu benchmark ghi dưới `/bench/` trên HDFS và topic Kafka `bench-*`, không ghi vào `/data` hay topic thật; script không xoá gì.
+    - Số CHẠY THỬ một lần (chưa phải đo chính thức):
+      - Storage (26.918.886 dòng nến phút): `year` 4 file 273MB, `year/symbol` 1.607 file 503MB (clean hiện tại `year/month` 39 file 352MB). Đọc nguội / nóng: một mã một năm 8,0 / 0,9 giây so với 14,8 / 5,7; một tháng 9,7 / 2,0 so với 19,5 / 5,7; quét toàn bộ 8,7 / 1,3 so với 20,9 / 7,1. Raw so với clean: nến ngày 4.680 file 53MB đọc 22,2 / 7,9 giây so với 12 file 25MB đọc 7,6 / 0,9; khối ngoại 3.479 file 20,2 / 6,3 so với 9 file 7,4 / 0,8.
+      - Scale-out (dữ liệu thật, không nhân bản; 1 lần làm nóng + 5 lần đo): trung vị 4,53 / 2,89 / 2,33 giây với 1 / 2 / 3 worker (độ lệch 0,50 / 0,40 / 0,51), tăng tốc 1,57 và 1,94 lần. Job chỉ dài 2–5 giây nên phần cố định chiếm tỷ trọng lớn.
+      - Streaming (trigger 10 giây, 60 giây mỗi tốc độ): p50 / p95 là 6,9 / 11,2 giây ở 500 msg/giây; 7,4 / 11,7 ở 2.000; 7,7 / 12,6 ở 5.000; 7,9 / 12,2 ở mục tiêu 10.000 (đạt 9.833 msg/giây).
+      - Chịu lỗi: dừng `datanode2` giữa job: job xong, kết quả khớp, 84 giây so với 23 giây lúc khoẻ; NameNode coi DataNode chết sau 40 giây, đỉnh 8.534 block thiếu bản sao, hồi phục 19 giây sau khi khởi động lại, `fsck /data` HEALTHY. Dừng `spark-worker2`: job xong, kết quả khớp, 30,5 giây so với 26,6; mất 1 executor, 4 task lỗi được chạy lại; worker trở lại sau 4,5 giây. `kill -9` driver streaming giữa 120.000 bản tin, nghỉ 16 giây, chạy lại cùng checkpoint: 0 mất, 0 trùng, bắt kịp 36 giây sau lúc kill.
+
 ### Việc còn mở và rủi ro (29/11/2026)
 
-- ECO và HNA: `listed_date` của hồ sơ lệch ngày chuyển sàn suy ra từ nến phút 37 và 16 ngày; curated đang theo hồ sơ.
-- 25 mã còn dưới 250 phiên sau bộ lọc HOSE; chúng vẫn nằm trong tập train/test của mô hình.
+- ĐÃ CHỐT (quyết định 18): ECO và HNA giữ `listed_date` của hồ sơ (lệch ngày suy ra từ nến phút 37 và 16 ngày); 25 mã dưới 250 phiên giữ trong curated và trong tập train/test.
+- Bài kiểm rò rỉ: sau khi thêm `sp500_ret_1d`, kịch bản vĩ mô cùng ngày chỉ nhỉnh hơn trên validation, không vượt bản sạch trên test.
+- Dữ liệu chạy thử benchmark còn trên cụm, chưa xoá: HDFS `/bench/` (storage 741MB, fault_tolerance 50MB, streaming 37MB, chưa nhân replication) và 5 topic Kafka `bench-*`. Mỗi lần chạy tạo thêm thư mục và topic mới.
+- Job scale-out trên dữ liệu thật chỉ dài 2–5 giây; đo chính thức nên cân nhắc nhân bản ×3 (ghi hệ số).
 
 - ĐÃ XỬ LÝ (quyết định 16): lớp clean nến ngày loại dòng giá không dương và `high < low`, gắn cờ dòng sai quan hệ OHLC.
 - ĐÃ XỬ LÝ (quyết định 17): curated chỉ dùng dữ liệu của mã từ ngày niêm yết HOSE; lợi suất ngày lệch quá 10% còn 14 dòng.
