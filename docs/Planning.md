@@ -785,10 +785,35 @@ Nhánh `main` giữ nguyên, không nhận file nào từ bước này.
       - Chống rò rỉ: `feature_available_at` là mốc muộn nhất của mọi dòng đầu vào; job tự kiểm mọi dòng có `feature_available_at` không muộn hơn 15:30 của ngày dự đoán và dừng, không ghi gì nếu có vi phạm. Lần chạy đầu: 1.049.936 dòng, 0 vi phạm. Hệ quả thiết kế: khối ngoại 5 phiên lấy tới phiên liền trước (dữ liệu ngày t chỉ có lúc 18:00); vĩ mô lấy theo thời điểm có dữ liệu, không theo ngày lịch.
       - Nhãn `label_up_t5`: 45,9% là 1 trên 1.047.876 dòng có nhãn.
 
+17. **Curated chỉ dùng dữ liệu từ ngày niêm yết HOSE; mô hình và kiểm rò rỉ (29/11/2026).**
+    - Curated (`market_daily`, `symbol_daily_features`) và các khung của Spark SQL chỉ dùng nến ngày và khối ngoại của mỗi mã từ `listed_date` trong `company_profile`; lớp clean giữ nguyên. Dòng trước ngày niêm yết bị bỏ trước mọi phép tính cửa sổ, nên phiên HOSE đầu tiên của mã không có lợi suất.
+    - Đối chiếu `listed_date` với ngày chuyển sàn suy ra trong `dq_notes.yaml` (28 mã có giai đoạn `truoc_chuyen_san`), bằng dữ liệu đã có: 26 mã trùng đúng ngày (gồm BMJ 20/11/2026, MZG 02/07/2026). ECO lệch 37 ngày (hồ sơ 02/10/2026; nến phút theo giờ HOSE từ 26/08/2026, bằng chứng yếu vì không có khoảng trống chuyển sàn); HNA lệch 16 ngày (hồ sơ 12/01/2024; suy ra 27/12/2023). Chưa sửa: bộ lọc dùng `listed_date` của hồ sơ cho cả hai mã.
+    - Cả 412 mã có `listed_date`. 103 mã có nến ngày trước ngày niêm yết (đều sớm hơn trên 30 ngày), tổng 104.542 dòng bị bỏ; không mã nào mất hết dữ liệu. 25 mã còn dưới 250 phiên sau khi lọc (10 mã mới niêm yết, 15 mã chuyển sàn gần đây; ít nhất: BMJ 5, AMY 5, HIO 9, GDA 11).
+    - Sau khi lọc: `symbol_daily_features` 945.394 dòng (trước 1.049.936), 412 mã; lợi suất ngày lệch quá 10% còn 14 dòng (trước 2.630 ở lớp clean), quá 7,5% còn 24; tỷ lệ nhãn 1 là 46,15% (trước 45,90%); kiểm chống rò rỉ 945.394 dòng, 0 vi phạm.
+    - Tên ngành trong kết quả SQL: `company_profile.icb_code` là mã ICB cấp 2; tên lấy từ bảng ICB chuẩn 19 ngành chép tay trong `stocklake/analytics/icb.py`, vì lúc tải bảng ngành chỉ lưu mã. Ba tên (0500, 1300, 9500) đã thấy khớp nguồn; lấy lại tên từ nguồn cần 1 request VNDirect, chưa gọi.
+    - `market_daily.total_value` vẫn là XẤP XỈ: giá đóng cửa đã điều chỉnh nhân khối lượng, vì clean không có cột giá trị khớp lệnh; thấp hơn giá trị thật ở các năm xa. Không dùng con số này như giá trị giao dịch chính thức.
+    - Mô hình (`make ml`, 70 giây, đỉnh worker 2,45GB, ghi 24 dòng vào `curated/ml_results`): Logistic Regression của Spark MLlib trên 7 feature và một cờ thiếu khối ngoại; điền trung vị và chuẩn hoá theo thống kê của tập train; tham số cố định (regParam 0,01), không dò trên tập test; ngưỡng 0,5. Chia theo thời gian: train tới hết 2023 (672.810 dòng), validation 2024 (93.028), test 2025–2026 (177.496). Bảng không có cột tập đánh giá nên cột `model` ghi dạng `logreg@validation`.
+
+      | Kịch bản | Mô hình | Validation: Accuracy / F1-macro / AUC | Test: Accuracy / F1-macro / AUC |
+      |---|---|---|---|
+      | Sạch | Logistic Regression | 0,545 / 0,395 / 0,533 | 0,572 / 0,439 / 0,540 |
+      | Sạch | Lớp đa số | 0,540 / 0,351 / 0,500 | 0,564 / 0,361 / 0,500 |
+      | Sạch | Persistence | 0,481 / 0,478 / 0,463 | 0,488 / 0,480 / 0,462 |
+      | Rò rỉ 1: chia ngẫu nhiên | Logistic Regression | 0,546 / 0,422 / 0,531 | 0,544 / 0,420 / 0,533 |
+      | Rò rỉ 2: vĩ mô cùng ngày | Logistic Regression | 0,545 / 0,397 / 0,534 | 0,571 / 0,436 / 0,541 |
+      | Rò rỉ 3: chuẩn hoá cả ba tập | Logistic Regression | 0,545 / 0,396 / 0,533 | 0,572 / 0,439 / 0,540 |
+
+      - Mô hình sạch chỉ nhỉnh hơn lớp đa số (Accuracy cao hơn 0,5–0,8 điểm phần trăm, AUC 0,53–0,54) và gần như luôn đoán "không tăng" (chỉ 4–8% dự đoán là tăng). Đây là kết quả hợp lệ như mục 5(d) đã lường; không chỉnh gì để đẹp số.
+      - Ba kịch bản rò rỉ KHÔNG làm chỉ số tăng rõ trên bộ feature này. Chia ngẫu nhiên chỉ nâng F1-macro ở validation (0,395 → 0,422), AUC không đổi; vĩ mô cùng ngày và chuẩn hoá cả ba tập thay đổi dưới 0,003. Lý do nhìn từ dữ liệu: feature vĩ mô là độ biến động 20 phiên nên lệch một ngày gần như không đổi giá trị; thống kê chuẩn hoá của 0,94 triệu dòng gần như bằng của tập train. Bài kiểm vẫn có ý nghĩa ở chỗ bộ kiểm tự động bắt được rò rỉ: kịch bản vĩ mô cùng ngày có 938.230 dòng dùng quan sát chưa có tại thời điểm dự đoán; ba kịch bản còn lại 0 dòng.
+      - Persistence (đoán tăng nếu 5 phiên trước tăng) kém hơn cả lớp đa số về Accuracy và có AUC dưới 0,5: lợi suất 5 phiên có xu hướng đảo chiều nhẹ, khớp với hệ số âm của `ret_1d`, `ret_5d` trong mô hình.
+
 ### Việc còn mở và rủi ro (29/11/2026)
 
+- ECO và HNA: `listed_date` của hồ sơ lệch ngày chuyển sàn suy ra từ nến phút 37 và 16 ngày; curated đang theo hồ sơ.
+- 25 mã còn dưới 250 phiên sau bộ lọc HOSE; chúng vẫn nằm trong tập train/test của mô hình.
+
 - ĐÃ XỬ LÝ (quyết định 16): lớp clean nến ngày loại dòng giá không dương và `high < low`, gắn cờ dòng sai quan hệ OHLC.
-- 2.597 bước nhảy giá trên 10% nằm trước ngày niêm yết HOSE của mã. Mô hình và phân tích lợi suất nên cân nhắc chỉ dùng dữ liệu của mã từ ngày niêm yết HOSE; chưa áp dụng bộ lọc này.
+- ĐÃ XỬ LÝ (quyết định 17): curated chỉ dùng dữ liệu của mã từ ngày niêm yết HOSE; lợi suất ngày lệch quá 10% còn 14 dòng.
 - `total_value` trong `market_daily` là xấp xỉ (giá điều chỉnh nhân khối lượng), thấp hơn giá trị khớp lệnh thật ở các năm xa.
 - `clean/daily_ohlcv` có mã chỉ số `VN30` (từ danh sách mẫu) ngoài 412 cổ phiếu và VNINDEX; không có trong hồ sơ công ty và khối ngoại.
 
