@@ -28,6 +28,8 @@ python3 benchmarks/scaleout/run.py --official --replicate 3 # chỉ khi ×1 chư
 
 Kết thúc (kể cả lỗi hay Ctrl-C) luôn chạy `make up W=3` + chờ health. Không dùng `make down`, không xoá volume. Mã thoát khác 0 nếu có lỗi; phần đã đo vẫn được ghi.
 
+**`--cleanup`** (mặc định TẮT): job ghi sink `noop` nên không tạo gì trên HDFS/Kafka; cờ chỉ ghi `details.cleanup` rỗng vào JSON cho thống nhất với các bộ khác (có thêm `--cleanup-on-failure`). Ví dụ: `make bench-scaleout BENCH_ARGS=--cleanup`.
+
 ## Cái gì được đo
 
 Với mỗi W: `make up W=<W>` → `common.wait_health(W)` → MỘT spark-submit `job_scaleout.py`:

@@ -27,6 +27,8 @@ Tham số chính: `--datanode datanode1..3` (mặc định `datanode2`), `--work
 `--replicate-worker` (2), `--observe-dead` (90 s), `--recovery-timeout` (900 s), `--trial`
 (mặc định) / `--official`.
 
+`--cleanup` (mặc định TẮT, không dọn): sau khi đã ghi kết quả và cụm hồi phục, xoá `/bench/fault_tolerance/<run_id>` của lần chạy này (kịch bản consumer: `consumer.py` tự xoá `/bench/fault_tolerance/<run_id>`, topic `bench-<run_id>-consumer` và `/tmp/stocklake-bench/<run_id>` của nó; `run.py` chuyển cờ cho nó). Chỉ dọn khi mã thoát 0; `--cleanup-on-failure` để dọn cả khi lỗi. Kết quả ghi ở `details.cleanup` trong JSON. Ví dụ: `make bench-fault BENCH_ARGS=--cleanup`.
+
 Nên tạm dừng job ETL ghi `clean/intraday_1m` trong lúc đo (job giữ khoá đọc, nhưng nếu ETL ghi
 giữa baseline và lần dừng thì đầu vào đổi; `run.py` phát hiện qua `input_bytes/input_files`).
 
@@ -84,8 +86,9 @@ do, kết quả preflight.
   (`validate_target` + `common.assert_project_container`). Không bao giờ dừng namenode, kafka,
   spark-master, spark-driver; không đụng container ngoài dự án (portainer).
 - Không `docker rm`, không `compose down`, không xoá volume, không sudo, không format/decommission,
-  không xoá dữ liệu HDFS. Job chỉ ghi dưới `/bench/fault_tolerance/` (kiểm trong job, ghi
-  `errorifexists`); thư mục này để nguyên sau bài đo.
+  không xoá dữ liệu HDFS (ngoài `--cleanup` ở dưới). Job chỉ ghi dưới `/bench/fault_tolerance/` (kiểm trong job, ghi
+  `errorifexists`); thư mục này để nguyên sau bài đo trừ khi bật `--cleanup` (chỉ xoá đúng
+  `/bench/fault_tolerance/<run_id>` của lần chạy, qua `common.cleanup_hdfs`).
 - Preflight bắt buộc, không có cờ bỏ qua: `make health W=3`; 3 DataNode sống, 0 chết; safe mode
   OFF; `hdfs fsck /data` HEALTHY, 0 missing/corrupt/under-replicated; không file nào dưới `/data`
   có replication < 2 (có thì dừng và báo, bài đo không tự sửa); JMX toàn cụm under-replicated =

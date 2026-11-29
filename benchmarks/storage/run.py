@@ -8,8 +8,10 @@
    spark-submit mới chạy truy vấn 1 lần (cold) + `--repeats` lần (warm) trong cùng session.
 3. Raw nhiều file nhỏ so với clean đã gộp: `daily_ohlcv`, `foreign_flow`.
 
-Không xoá gì trên HDFS: `/bench/storage/<run_id>/` để nguyên, đường dẫn + dung lượng ghi trong
-kết quả. Phần tính toán (thống kê, chọn tháng/năm, dựng rows) là hàm thuần, test trên Mac.
+Mặc định không xoá gì trên HDFS: `/bench/storage/<run_id>/` để nguyên, đường dẫn + dung lượng
+ghi trong kết quả. Thêm `--cleanup` để xoá đúng thư mục đó sau khi đã ghi kết quả (chỉ khi lần
+chạy thành công, trừ khi có `--cleanup-on-failure`).
+Phần tính toán (thống kê, chọn tháng/năm, dựng rows) là hàm thuần, test trên Mac.
 """
 
 from __future__ import annotations
@@ -300,9 +302,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     p.add_argument("--bench-root", default="/bench/storage", help="gốc thư mục bản sao trên HDFS")
     p.add_argument("--timeout", type=float, default=3600, help="giới hạn giây cho mỗi spark-submit")
+    common.add_cleanup_args(p)
     a = p.parse_args(argv)
     if not a.bench_root.startswith("/bench/"):
         p.error("--bench-root phải nằm dưới /bench/")
+    if a.cleanup and common.hdfs_cleanup_refusal(f"{a.bench_root.rstrip('/')}/x", "x"):
+        p.error("--cleanup chỉ dùng được khi --bench-root có dạng /bench/<suite>")
     if a.repeats < 1 or a.rounds < 1:
         p.error("--repeats và --rounds phải >= 1")
     return a
@@ -326,6 +331,7 @@ def main(argv: list[str] | None = None) -> int:
         "bench_root": out_root, "source": SOURCE_PATH,
     }  # fmt: skip
     failed = False
+    jpath = None
     t_start = time.monotonic()
     try:
         common.log(f"run_id {run_id}")
@@ -361,7 +367,10 @@ def main(argv: list[str] | None = None) -> int:
                         f"  {x['layout']}: ghi {x['write_seconds']:.1f}s, "
                         f"{x['stats']['files']} file, {x['stats']['bytes'] / 1e6:.1f} MB"
                     )
-            notes.append(f"bản sao để nguyên trên HDFS tại {out_root} (không tự xoá)")
+            notes.append(
+                f"bản sao trên HDFS tại {out_root} "
+                + ("(sẽ xoá vì --cleanup)" if a.cleanup else "(không tự xoá)")
+            )
 
         for r in range(a.rounds):
             common.log(f"vòng đo {r + 1}/{a.rounds}")
@@ -401,9 +410,10 @@ def main(argv: list[str] | None = None) -> int:
         config["spark_conf"] = spark.get("conf")
         config["spark_executors"] = spark.get("executors")
         config["elapsed_seconds"] = round(time.monotonic() - t_start, 1)
-        common.write_results(
+        jpath, _ = common.write_results(
             SUITE, run_id, rows, config, trial=a.trial, notes=notes, details=details
         )
+    common.cleanup_run(a, run_id, jpath, ok=not failed, hdfs=[out_root])
     return 1 if failed else 0
 
 

@@ -18,7 +18,9 @@ orchestrator dừng container sau `--kill-after` giây KỂ TỪ SỰ KIỆN Đ�
 An toàn: preflight bắt buộc (không có cờ bỏ qua); container dừng luôn được khởi động lại trong
 `finally` (kể cả job lỗi, Ctrl-C, SIGTERM/SIGHUP), rồi chờ hồi phục + `make health W=3`. Không
 bao giờ rm container/volume, không down, không sudo, không xoá dữ liệu HDFS; job chỉ ghi dưới
-`/bench/fault_tolerance/<run_id>/` (errorifexists), thư mục này để nguyên sau bài đo.
+`/bench/fault_tolerance/<run_id>/` (errorifexists), thư mục này mặc định để nguyên sau bài đo;
+`--cleanup` xoá đúng thư mục đó sau khi đã ghi kết quả và cụm đã hồi phục (chỉ khi mã thoát 0 trừ
+khi có `--cleanup-on-failure`). Kịch bản consumer dọn phần của nó trong consumer.py (cùng cờ).
 
 Mã thoát: 0 ổn; 1 kịch bản không đạt (job lỗi, kết quả lệch, không dừng kịp giữa job);
 2 preflight không đạt (chưa đụng gì); 3 cụm KHÔNG hồi phục (cần người xử lý); 130 Ctrl-C.
@@ -861,7 +863,7 @@ def _wait_health_or_raise(args: argparse.Namespace) -> float:
         raise RecoveryError(f"make health W={EXPECTED_WORKERS} chưa OK: {exc}") from exc
 
 
-def run_consumer() -> int:
+def run_consumer(cleanup_args: list[str] | None = None) -> int:
     """Gọi `consumer.main()` (file của Tuyền) nếu có; lỗi import -> bỏ qua kèm cảnh báo."""
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))
@@ -875,7 +877,10 @@ def run_consumer() -> int:
         common.log("CẢNH BÁO: consumer.py không có main(), bỏ qua")
         return EXIT_OK
     old_argv = sys.argv
-    sys.argv = [str(HERE / "consumer.py")]  # không lẫn tham số của run.py vào argparse của nó
+    sys.argv = [
+        str(HERE / "consumer.py"),
+        *(cleanup_args or []),
+    ]  # không lẫn tham số của run.py vào argparse của nó
     try:
         rc = fn()
     except SystemExit as exc:
@@ -956,6 +961,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--trial", dest="trial", action="store_true", default=True)
     mode.add_argument("--official", dest="trial", action="store_false")
+    common.add_cleanup_args(p)
     args = p.parse_args(argv)
     try:
         args.scenario_list = parse_scenarios(args.scenarios)
@@ -1012,6 +1018,7 @@ def main(argv: list[str] | None = None) -> int:
         f"~{config['expected_dead_detect_seconds']:.0f}s (mặc định Hadoop 630s).",
     ]
     code = EXIT_OK
+    jpath = None
     try:
         try:
             details["preflight"] = preflight(targets)
@@ -1023,7 +1030,12 @@ def main(argv: list[str] | None = None) -> int:
                 common.log("chờ make health W=3 trước kịch bản tiếp theo")
                 details[f"health_before_{sc}"] = _wait_health_or_raise(args)
             if sc == "consumer":
-                code = max(code, run_consumer())
+                fwd = [
+                    f
+                    for f in ("--cleanup", "--cleanup-on-failure")
+                    if getattr(args, f[2:].replace("-", "_"))
+                ]
+                code = max(code, run_consumer(fwd))
                 continue
             r, d, status = run_scenario(sc, run_id, args)
             rows += r
@@ -1050,12 +1062,13 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         if rows:
             try:
-                common.write_results(
+                jpath, _ = common.write_results(
                     SUITE, run_id, rows, config, trial=args.trial, notes=notes, details=details
                 )
             except Exception as exc:  # noqa: BLE001 - không che mã thoát của bài đo
                 common.log(f"LỖI ghi kết quả: {exc}")
                 code = max(code, EXIT_FAIL)
+    common.cleanup_run(args, run_id, jpath, ok=code == EXIT_OK, hdfs=[f"{OUT_BASE}/{run_id}"])
     if code == EXIT_OK:
         common.log("HOÀN TẤT: mọi kịch bản đạt, cụm đã hồi phục")
     return code

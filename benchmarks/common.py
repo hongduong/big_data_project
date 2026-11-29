@@ -11,9 +11,11 @@ config (JSON), run_ts.
 
 from __future__ import annotations
 
+import argparse
 import csv
 import datetime as dt
 import json
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -27,6 +29,14 @@ PROJECT_CONTAINERS = (
     "kafka", "namenode", "datanode1", "datanode2", "datanode3", "spark-master", "spark-driver",
     "spark-worker1", "spark-worker2", "spark-worker3", "collector", "dashboard",
 )  # fmt: skip
+KAFKA_TOPICS_SH = "/opt/kafka/bin/kafka-topics.sh"
+DRIVER_TMP_ROOT = (
+    "/tmp/stocklake-bench"  # file metrics của listener trên đĩa container spark-driver
+)
+# Topic của dự án không bao giờ được xoá bởi --cleanup (kể cả khi tên tình cờ chứa run_id).
+PROTECTED_TOPICS = frozenset({"intraday_prices", "market_news", "smoke_test", "__consumer_offsets"})
+_SEGMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.=-]*$")
+_TOPIC_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 CSV_COLUMNS = ("suite", "run_id", "case", "metric", "value", "unit", "config", "run_ts")
 
 
@@ -198,3 +208,188 @@ def write_results(
             w.writerow([suite, run_id, r["case"], r["metric"], r["value"], r["unit"], cfg, run_ts])
     log(f"đã ghi {jpath.relative_to(REPO)} và {cpath.relative_to(REPO)}")
     return jpath, cpath
+
+
+# ---------------------------------------------------------------- dọn dữ liệu của chính lần chạy
+# Mặc định KHÔNG dọn. `--cleanup` chỉ xoá những gì lần chạy này tạo ra, sau khi đã ghi kết quả;
+# mọi đường dẫn / tên topic đều qua kiểm tra chặt (hàm *_refusal) trước khi gọi lệnh xoá.
+
+
+def add_cleanup_args(p: argparse.ArgumentParser) -> None:
+    """Thêm `--cleanup` và `--cleanup-on-failure` cho orchestrator."""
+    p.add_argument(
+        "--cleanup",
+        action="store_true",
+        help="sau khi ghi kết quả, xoá thư mục HDFS /bench/... và topic Kafka bench-<run_id>* của "
+        "chính lần chạy này (mặc định: không xoá)",
+    )
+    p.add_argument(
+        "--cleanup-on-failure",
+        action="store_true",
+        help="với --cleanup: dọn cả khi lần chạy lỗi (mặc định giữ lại để điều tra)",
+    )
+
+
+def _bad_run_id(run_id: str) -> str | None:
+    if not _SEGMENT_RE.match(run_id or "") or ".." in run_id:
+        return f"run_id không hợp lệ: {run_id!r}"
+    return None
+
+
+def hdfs_cleanup_refusal(path: str, run_id: str) -> str | None:
+    """Lý do từ chối xoá `path` (None nếu được phép).
+
+    Chỉ nhận `/bench/<suite>/<run_id>[/...]`: bắt đầu `/bench/`, không `..`, không glob `*?[`,
+    mỗi cấp chỉ gồm [A-Za-z0-9_.=-], ít nhất 3 cấp và cấp thứ 3 đúng bằng run_id.
+    """
+    if (bad := _bad_run_id(run_id)) is not None:
+        return bad
+    if not isinstance(path, str) or not path.startswith("/bench/"):
+        return "phải bắt đầu bằng /bench/"
+    if ".." in path or any(c in path for c in "*?[]{}"):
+        return "chứa '..' hoặc ký tự glob"
+    parts = path.split("/")[1:]  # ['bench', suite, run_id, ...]
+    if len(parts) < 3 or not all(_SEGMENT_RE.match(x) for x in parts):
+        return "phải dạng /bench/<suite>/<run_id>[/...] với các cấp hợp lệ"
+    if parts[2] != run_id:
+        return f"cấp thứ 3 ({parts[2]!r}) không phải run_id {run_id!r}"
+    return None
+
+
+def topic_cleanup_refusal(name: str, run_id: str) -> str | None:
+    """Lý do từ chối xoá topic `name`: phải bắt đầu `bench-`, chứa run_id, không thuộc danh sách
+    topic của dự án. `run_id` được so sau khi thay ký tự lạ bằng '-' như `topic_name` làm."""
+    if (bad := _bad_run_id(run_id)) is not None:
+        return bad
+    if name in PROTECTED_TOPICS:
+        return "topic của dự án"
+    if not isinstance(name, str) or not _TOPIC_RE.match(name):
+        return "tên topic không hợp lệ"
+    if not name.startswith("bench-"):
+        return "không bắt đầu bằng bench-"
+    if run_id not in name and re.sub(r"[^A-Za-z0-9_-]", "-", run_id) not in name:
+        return "không chứa run_id của lần chạy này"
+    return None
+
+
+def driver_tmp_cleanup_refusal(path: str, run_id: str) -> str | None:
+    """Chỉ nhận đúng `/tmp/stocklake-bench/<run_id>` trong container spark-driver."""
+    if (bad := _bad_run_id(run_id)) is not None:
+        return bad
+    if path != f"{DRIVER_TMP_ROOT}/{run_id}":
+        return f"phải đúng {DRIVER_TMP_ROOT}/{run_id}"
+    return None
+
+
+def cleanup_hdfs(path: str, run_id: str) -> bool:
+    """Xoá một thư mục HDFS của lần chạy (-rm -r -skipTrash). True nếu đã xoá, False nếu không
+    có sẵn. ValueError nếu đường dẫn bị từ chối; RuntimeError nếu lệnh xoá lỗi."""
+    if (why := hdfs_cleanup_refusal(path, run_id)) is not None:
+        raise ValueError(f"từ chối xoá HDFS {path!r}: {why}")
+    exists = sh(["docker", "exec", "namenode", "hdfs", "dfs", "-test", "-e", path], check=False)
+    if exists.returncode != 0:
+        return False
+    sh(["docker", "exec", "namenode", "hdfs", "dfs", "-rm", "-r", "-skipTrash", path], timeout=600)
+    return True
+
+
+def cleanup_topics(names: list[str], run_id: str) -> tuple[list[str], list[str]]:
+    """Xoá các topic Kafka của lần chạy, chỉ những topic đang tồn tại.
+
+    Trả (đã xoá, lỗi). ValueError (chưa xoá gì) nếu có tên bị từ chối.
+    """
+    for n in names:
+        if (why := topic_cleanup_refusal(n, run_id)) is not None:
+            raise ValueError(f"từ chối xoá topic {n!r}: {why}")
+    if not names:
+        return [], []
+    base = ["docker", "exec", "-e", "KAFKA_HEAP_OPTS=-Xmx256m", "kafka", KAFKA_TOPICS_SH]
+    base += ["--bootstrap-server", "localhost:9092"]
+    existing = set(sh([*base, "--list"], timeout=120).stdout.split())
+    deleted: list[str] = []
+    errors: list[str] = []
+    for n in names:
+        if n not in existing:
+            continue
+        try:
+            sh([*base, "--delete", "--topic", n], timeout=120)
+            deleted.append(n)
+        except (RuntimeError, subprocess.TimeoutExpired) as exc:
+            errors.append(f"topic {n}: {str(exc).splitlines()[0]}")
+    return deleted, errors
+
+
+def cleanup_driver_tmp(path: str, run_id: str) -> bool:
+    """Xoá thư mục metrics tạm của lần chạy trong spark-driver. True nếu đã xoá."""
+    if (why := driver_tmp_cleanup_refusal(path, run_id)) is not None:
+        raise ValueError(f"từ chối xoá {path!r} trong spark-driver: {why}")
+    if sh(["docker", "exec", "spark-driver", "test", "-e", path], check=False).returncode != 0:
+        return False
+    sh(["docker", "exec", "spark-driver", "rm", "-rf", path])
+    return True
+
+
+def record_cleanup(json_path: Path | None, info: dict[str, Any]) -> None:
+    """Ghi `details.cleanup` vào file JSON kết quả đã ghi (dọn diễn ra sau write_results)."""
+    if json_path is None or not json_path.exists():
+        return
+    doc = json.loads(json_path.read_text(encoding="utf-8"))
+    doc.setdefault("details", {})["cleanup"] = info
+    json_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def cleanup_run(
+    a: argparse.Namespace,
+    run_id: str,
+    json_path: Path | None,
+    *,
+    ok: bool,
+    hdfs: list[str] | None = None,
+    topics: list[str] | None = None,
+    driver_tmp: list[str] | None = None,
+) -> dict[str, Any]:
+    """Dọn sau khi đã ghi kết quả. Không bao giờ ném lỗi (không đổi mã thoát của bài đo).
+
+    `a.cleanup` tắt -> không gọi lệnh nào. Lần chạy lỗi -> giữ lại (trừ `--cleanup-on-failure`)
+    và in đường dẫn. Kết quả ghi vào `details.cleanup` của file JSON.
+    """
+    hdfs, topics, driver_tmp = hdfs or [], topics or [], driver_tmp or []
+    enabled = bool(getattr(a, "cleanup", False))
+    info: dict[str, Any] = {"enabled": enabled, "hdfs": [], "topics": [], "driver_tmp": [],
+                            "errors": []}  # fmt: skip
+    try:
+        if enabled and not ok and not getattr(a, "cleanup_on_failure", False):
+            info["note"] = "lần chạy lỗi: giữ lại để điều tra (dùng --cleanup-on-failure để dọn)"
+            log(f"GIỮ LẠI để điều tra (lần chạy lỗi): HDFS {hdfs}, topic {topics}")
+        elif enabled:
+            log(f"dọn: HDFS {hdfs}, topic Kafka {topics}, spark-driver {driver_tmp}")
+            for path in hdfs:
+                try:
+                    if cleanup_hdfs(path, run_id):
+                        info["hdfs"].append(path)
+                except Exception as exc:  # noqa: BLE001
+                    info["errors"].append(f"hdfs {path}: {str(exc).splitlines()[0]}")
+            try:
+                done, errs = cleanup_topics(topics, run_id)
+                info["topics"] += done
+                info["errors"] += errs
+            except Exception as exc:  # noqa: BLE001
+                info["errors"].append(f"topics: {str(exc).splitlines()[0]}")
+            for path in driver_tmp:
+                try:
+                    if cleanup_driver_tmp(path, run_id):
+                        info["driver_tmp"].append(path)
+                except Exception as exc:  # noqa: BLE001
+                    info["errors"].append(f"driver_tmp {path}: {str(exc).splitlines()[0]}")
+            log(f"đã xoá: HDFS {info['hdfs']}, topic {info['topics']}, "
+                f"spark-driver {info['driver_tmp']}")  # fmt: skip
+            for e in info["errors"]:
+                log(f"CẢNH BÁO: dọn dữ liệu lỗi: {e}")
+    except Exception as exc:  # noqa: BLE001
+        info["errors"].append(str(exc))
+        log(f"CẢNH BÁO: dọn dữ liệu lỗi: {exc}")
+    try:
+        record_cleanup(json_path, info)
+    except Exception as exc:  # noqa: BLE001
+        log(f"CẢNH BÁO: không ghi được details.cleanup vào JSON: {exc}")
+    return info

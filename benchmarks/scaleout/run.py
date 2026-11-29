@@ -5,6 +5,7 @@ rồi MỘT spark-submit `job_scaleout.py` chạy `--warmup` lần làm nóng + 
 session. Tính trung vị, độ lệch chuẩn mẫu, min, max, tăng tốc so với W nhỏ nhất (thường W=1) và
 hiệu suất (tăng tốc / hệ số tăng worker). Kết thúc (kể cả khi lỗi) luôn đưa cụm về `make up W=3`.
 
+Sink noop không tạo gì trên HDFS/Kafka nên `--cleanup` chỉ ghi `details.cleanup` rỗng.
 Không dùng `make down`, không xoá volume, không đụng container ngoài dự án.
 Phần tính toán (thống kê, tăng tốc, dựng rows) là hàm thuần, test trên Mac.
 """
@@ -174,6 +175,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     p.add_argument("--health-timeout", type=float, default=300)
     p.add_argument("--timeout", type=float, default=3600, help="giới hạn giây cho mỗi spark-submit")
+    common.add_cleanup_args(p)
     a = p.parse_args(argv)
     if a.replicate < 1 or a.runs < 1 or a.warmup < 0:
         p.error("--replicate, --runs >= 1 và --warmup >= 0")
@@ -193,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
         "source": "/data/clean/intraday_1m",
     }  # fmt: skip
     failed = False
+    jpath = None
     t_start = time.monotonic()
     common.log(f"run_id {run_id}")
     try:
@@ -230,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
         first = next(iter(per_w.values()), {})
         config["spark_conf"] = first.get("info", {}).get("conf")
         config["elapsed_seconds"] = round(time.monotonic() - t_start, 1)
-        common.write_results(
+        jpath, _ = common.write_results(
             SUITE,
             run_id,
             build_rows(per_w, a.replicate),
@@ -239,6 +242,8 @@ def main(argv: list[str] | None = None) -> int:
             notes=notes,
             details={str(w): d for w, d in per_w.items()},
         )
+    # Job ghi sink noop: không có thư mục HDFS hay topic nào để xoá.
+    common.cleanup_run(a, run_id, jpath, ok=not failed)
     return 1 if failed else 0
 
 

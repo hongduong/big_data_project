@@ -61,6 +61,8 @@ Thứ tự: dựng bản sao một lần, rồi mỗi vòng chạy lần lượt
 
 **Không xoá gì trên HDFS**: `/bench/storage/<run_id>/` để nguyên sau khi chạy (đường dẫn và dung lượng trong kết quả). Dọn tay khi không cần: `docker exec namenode hdfs dfs -rm -r -skipTrash /bench/storage/<run_id>`.
 
+**`--cleanup`** (mặc định TẮT, không dọn): sau khi đã ghi kết quả, xoá đúng `/bench/storage/<run_id>` của lần chạy này (kiểm đường dẫn chặt, không đụng `/data`). Chỉ dọn khi lần chạy thành công; thêm `--cleanup-on-failure` để dọn cả khi lỗi (mặc định giữ lại để điều tra). Lỗi khi dọn chỉ cảnh báo, không đổi mã thoát; kết quả dọn ghi ở `details.cleanup` trong file JSON. Ví dụ: `make bench-storage BENCH_ARGS=--cleanup`.
+
 ## Giới hạn
 
 - Cả cụm chạy trên MỘT máy vật lý, 3 DataNode chung một ổ NVMe và chung page cache của host: "cold" là cold của page cache host + JVM mới, không phải đĩa riêng từng node; số tuyệt đối nhỏ vì dữ liệu nhỏ (335MB).
