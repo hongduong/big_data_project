@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from stocklake.common.logging import get_logger
 from stocklake.contracts import table_path
+from stocklake.dq.checks import intraday_close as close_chk
 from stocklake.dq.checks import intraday_completeness as comp
 from stocklake.dq.checks import intraday_volume as vol
 from stocklake.dq.checks._util import json_value, rows_to_dicts
@@ -51,6 +52,8 @@ def _read_clean(spark: SparkSession, table: str, cols: Sequence[str]) -> DataFra
 
 
 def _group_of(check_name: str) -> str:
+    if check_name.startswith("intraday_close"):
+        return close_chk.GROUP.value
     return (vol.GROUP if check_name.startswith("intraday_volume") else comp.GROUP).value
 
 
@@ -126,6 +129,10 @@ def _thresholds() -> dict[str, float]:
         "min_volume_match_ratio": vol.DEFAULT_MIN_MATCH_RATIO,
         "max_volume_abs_diff_p95": vol.DEFAULT_TOLERANCE,
         "max_days_minute_gt_daily": vol.DEFAULT_MAX_DAYS_MINUTE_GT_DAILY,
+        # chỉ đo (giá đóng cửa phút cuối ngày / ngày): ngày lệch, cùng chuỗi, độ dài chuỗi tối thiểu
+        "close_off_tolerance": close_chk.OFF_TOLERANCE,
+        "close_run_tolerance": close_chk.RUN_TOLERANCE,
+        "close_min_run_sessions": close_chk.MIN_RUN_SESSIONS,
     }
 
 
@@ -152,7 +159,9 @@ def run_intraday_dq(
     Trả dict JSON-serialisable: run_id, verdict_rule, passed, lock_waited_s, thresholds, results
     (mỗi check: metric, threshold, passed, basis, reference_all_data), known_periods_excluded,
     notes, excluding_known_periods, known_period_stats, volume_distribution, worst_volume_days,
-    thinnest_days, missing_days_by_symbol, bars_per_day, rows_written; thêm từ 28/11/2026:
+    thinnest_days, missing_days_by_symbol, bars_per_day, close_ratio_runs, close_ratio_runs_total
+    (chuỗi phiên có tỉ lệ close phút/ngày đứng yên; check `intraday_close_*` chỉ đo, không ảnh
+    hưởng kết luận), rows_written; thêm từ 28/11/2026:
     expected_day_filter, thin_days_top, days_daily_volume_after_last_bar_by_symbol,
     volume_minute_gt_daily_excluded, minute_gt_daily_days, legacy_rules,
     known_source_gaps_excluded (symbols, days: trong ghi chú; expected_days, expected_missing_days:
@@ -194,16 +203,19 @@ def _compute(
     """Đọc clean và tính toàn bộ báo cáo; mọi thứ đã được thu về Python khi hàm trả.
 
     Bảng nến phút chỉ được quét một lần (`comp.intraday_per_day`, cache); các khung theo
-    (mã, ngày) khác dựng từ đó. known_period_stats đọc nến của các mã có giai đoạn đã biết trong
-    MỘT lần quét (lọc `symbol IN (...)`), mọi giai đoạn tính chung bằng join + groupBy.
+    (mã, ngày) khác dựng từ đó (kể cả close nến phút cuối ngày, cột `last_close`).
+    known_period_stats đọc nến của các mã có giai đoạn đã biết trong MỘT lần quét (lọc
+    `symbol IN (...)`), mọi giai đoạn tính chung bằng join + groupBy.
     """
     from pyspark.sql import functions as F
 
     periods = notes.known_periods
     gap_pairs = notes.source_gap_pairs()
     gt_anomalies = notes.anomalies_excluded_from(EXCLUDE_VOLUME_MINUTE_GT_DAILY)
-    intraday = _read_clean(spark, "intraday_1m", ["symbol", "bar_ts", "trade_date", "volume"])
-    daily = _read_clean(spark, "daily_ohlcv", ["symbol", "trade_date", "volume"])
+    intraday = _read_clean(
+        spark, "intraday_1m", ["symbol", "bar_ts", "trade_date", "volume", "close"]
+    )
+    daily = _read_clean(spark, "daily_ohlcv", ["symbol", "trade_date", "volume", "close"])
     calendar = daily.filter(F.col("symbol") == CALENDAR_SYMBOL).select("trade_date").distinct()
 
     per_day = comp.intraday_per_day(intraday, symbols).cache()
@@ -234,6 +246,14 @@ def _compute(
         gt_excl = vol.summarize_minute_gt_daily(
             vol.exclude_anomaly_days(diff, gt_anomalies), run_id=run_id, run_ts=run_ts
         )
+        # đối chiếu close phút cuối ngày vs ngày: dùng cột last_close của per_day (không quét lại)
+        close_by_symbol = close_chk.collect_close_pairs(
+            close_chk.close_pairs(per_day, daily, symbols, start, end)
+        )
+        close_runs = close_chk.find_runs(close_by_symbol)
+        close_res = close_chk.summarize_close(
+            close_by_symbol, notes, run_id=run_id, run_ts=run_ts, runs=close_runs
+        )
         verdict = build_verdict(
             [
                 *[r for r in all_res if r.check_name != OUTSIDE_CALENDAR],
@@ -243,6 +263,7 @@ def _compute(
             [
                 *[r for r in all_res if r.check_name == OUTSIDE_CALENDAR],
                 comp.summarize_after_last_bar(after, run_id=run_id, run_ts=run_ts),
+                *close_res,
                 *[r for r in vol_res if r.check_name != vol.MINUTE_GT_DAILY],
             ],
             _group_of,
@@ -305,6 +326,7 @@ def _compute(
                 comp.after_last_bar_by_symbol(after), TOP_N
             ),
             "bars_per_day": _jsonify(comp.bars_per_day_distribution(coverage)),
+            **close_chk.runs_json(close_runs, notes),
             "legacy_rules": {
                 "description": (
                     "Số theo quy tắc trước 28/11/2026, chỉ để so, không ghi dq_report. Đầy đủ "

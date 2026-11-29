@@ -809,7 +809,17 @@ def test_minute_gt_daily_excluding_marked_anomaly_days(spark):
 # ------------------------------------------------------------ runner: kết luận + khoá đọc
 
 
-def _run_runner(spark, monkeypatch, notes, rows=None, daily_rows=None):
+def _with_close(df, closes, index):
+    """Thêm cột close: closes {mã: (close phút, close ngày)}, mã khác = 1.0 (tỉ lệ 1)."""
+    from pyspark.sql import functions as F
+
+    col = F.lit(1.0)
+    for sym, pair in closes.items():
+        col = F.when(F.col("symbol") == sym, F.lit(float(pair[index]))).otherwise(col)
+    return df.withColumn("close", col)
+
+
+def _run_runner(spark, monkeypatch, notes, rows=None, daily_rows=None, closes=None):
     import json
 
     pytest.importorskip("stocklake.common.locks", reason="module khoá chưa có")
@@ -821,6 +831,7 @@ def _run_runner(spark, monkeypatch, notes, rows=None, daily_rows=None):
         # A: 100 nến x 10 = 1.000 = volume ngày; P: volume ngày lớn (ngày ít nến là ngày thưa)
         daily_rows = [("A", d, 1000) for d in DAYS] + daily_for(["P"])
     dvs = daily(spark, [("VNINDEX", d, 1) for d in DAYS] + daily_rows)
+    ivs, dvs = _with_close(ivs, closes or {}, 0), _with_close(dvs, closes or {}, 1)
     tables = {"intraday_1m": ivs, "daily_ohlcv": dvs}
     monkeypatch.setattr(dq, "_read_clean", lambda _spark, table, cols: tables[table].select(*cols))
     report = dq.run_intraday_dq(spark, write=False, notes=notes, lock_fs=MemoryLockFs())
@@ -989,3 +1000,113 @@ def test_runner_report_has_new_and_legacy_blocks(spark, monkeypatch):
     assert rep["days_daily_volume_after_last_bar_by_symbol"] == []
     pre = rep["known_period_stats"][0]
     assert pre["thin_days"] == 2 and pre["calendar_days"] == 2
+
+
+# ------------------------------------------------------------ close phút cuối ngày vs nến ngày
+
+
+def _close_bars(symbol, day, closes):
+    """Các nến liên tiếp từ 09:00 VN, close lần lượt theo `closes` (nến cuối = closes[-1])."""
+    base = dt.datetime(day.year, day.month, day.day, 2, 0, tzinfo=UTC)
+    return [(symbol, base + dt.timedelta(minutes=i), day, 10, c) for i, c in enumerate(closes)]
+
+
+def _intraday_close(spark, rows):
+    from pyspark.sql import types as T
+
+    schema = T.StructType(
+        [
+            T.StructField("symbol", T.StringType()),
+            T.StructField("bar_ts", T.TimestampType()),
+            T.StructField("trade_date", T.DateType()),
+            T.StructField("volume", T.LongType()),
+            T.StructField("close", T.DoubleType()),
+        ]
+    )
+    return spark.createDataFrame(rows, schema)
+
+
+def _daily_close(spark, rows):
+    return spark.createDataFrame(rows, "symbol string, trade_date date, close double")
+
+
+def test_close_pairs_last_bar_inner_join_and_runs(spark):
+    from stocklake.dq.checks import intraday_close as ic
+    from stocklake.dq.checks.intraday_completeness import intraday_per_day
+    from stocklake.dq.notes import DqNotes, KnownPriceBasisDiff
+
+    rows = []
+    for d in DAYS:  # A: nến cuối 96 (nến trước có close khác, thứ tự trong list bị xáo)
+        rows += list(reversed(_close_bars("A", d, [50.0, 70.0, 96.0])))
+    rows += [r for d in DAYS for r in _close_bars("B", d, [10.0, 100.0])]  # B: tỉ lệ 1
+    rows += _close_bars("C", DAYS[0], [5.0, 8.0])  # C: không có nến ngày -> loại
+    dl = [("A", d, 100.0) for d in DAYS] + [("B", d, 100.0) for d in DAYS]
+    dl += [("D", DAYS[0], 100.0), ("A", SAT, 100.0)]  # D: không có nến phút; SAT: không có nến phút
+    per_day = intraday_per_day(_intraday_close(spark, rows))
+    assert "last_close" in per_day.columns
+    assert intraday_per_day(intraday(spark, bars("A", DAYS[0], 3))).columns.count("last_close") == 0
+
+    pairs = ic.close_pairs(per_day, _daily_close(spark, dl))
+    assert pairs.columns == ["symbol", "trade_date", "minute_close", "daily_close"]
+    by = ic.collect_close_pairs(pairs)
+    assert sorted(by) == ["A", "B"]
+    assert by["A"] == [(d, 96.0, 100.0) for d in DAYS]
+    assert by["B"] == [(d, 100.0, 100.0) for d in DAYS]
+
+    cut = ic.close_pairs(
+        per_day, _daily_close(spark, dl), symbols=["A"], start=DAYS[1], end=DAYS[3]
+    )
+    assert sorted(ic.collect_close_pairs(cut)) == ["A"]
+    assert [d for d, _, _ in ic.collect_close_pairs(cut)["A"]] == DAYS[1:4]
+
+    runs = ic.find_runs(by)
+    assert [(r.symbol, r.sessions, r.start, r.end) for r in runs] == [("A", 5, DAYS[0], DAYS[4])]
+    known = KnownPriceBasisDiff("A", None, DAYS[4], 0.96, "lech_he_so", "ghi chu")
+    res = {
+        r.check_name: r for r in ic.summarize_close(by, DqNotes(known_price_basis_diffs=(known,)))
+    }
+    assert res["intraday_close_days_compared"].metric_value == 10.0
+    assert res["intraday_close_days_off"].metric_value == 5.0
+    assert res["intraday_close_symbols_fixed_ratio_run"].metric_value == 1.0
+    assert res["intraday_close_symbols_fixed_ratio_run_10"].metric_value == 0.0
+    assert res["intraday_close_symbols_fixed_ratio_run_unexplained"].metric_value == 0.0
+    assert all(r.threshold is None and r.passed for r in res.values())
+
+
+def test_runner_reports_close_ratio_runs_measure_only(spark, monkeypatch):
+    from stocklake.dq.notes import DqNotes, KnownPriceBasisDiff
+
+    # A: nến phút 96, nến ngày 100 ở cả 5 ngày (tỉ lệ 0,96); P: tỉ lệ 1
+    known = KnownPriceBasisDiff("A", None, DAYS[-1], 0.96, "lech_he_so", "ghi chu")
+    notes_known = DqNotes(known_price_basis_diffs=(known,))
+    rep = _run_runner(spark, monkeypatch, notes_known, closes={"A": (96.0, 100.0)})
+    checks = {c["check_name"]: c for c in rep["results"]}
+    for name in (
+        "intraday_close_days_compared",
+        "intraday_close_days_off",
+        "intraday_close_symbols_fixed_ratio_run",
+        "intraday_close_symbols_fixed_ratio_run_10",
+        "intraday_close_symbols_fixed_ratio_run_20",
+        "intraday_close_symbols_fixed_ratio_run_60",
+        "intraday_close_symbols_fixed_ratio_run_unexplained",
+    ):
+        c = checks[name]
+        assert c["threshold"] is None and c["passed"] is True and c["basis"] == "all_data"
+        assert c["group"] == "cross_source"
+    assert checks["intraday_close_symbols_fixed_ratio_run"]["metric"] == 1.0
+    assert checks["intraday_close_symbols_fixed_ratio_run_10"]["metric"] == 0.0
+    assert checks["intraday_close_symbols_fixed_ratio_run_unexplained"]["metric"] == 0.0
+    (run,) = rep["close_ratio_runs"]
+    assert (run["symbol"], run["sessions"], run["ratio"]) == ("A", 5, 0.96)
+    assert run["label"] == "lech_he_so" and run["note"] == "ghi chu"
+    assert rep["close_ratio_runs_total"] == 1
+    assert rep["notes"]["known_price_basis_diffs"][0]["ratio"] == 0.96
+
+    # không có mục đã biết: vẫn đo, không giải thích, kết luận tổng không đổi
+    base = _run_runner(spark, monkeypatch, DqNotes())
+    rep2 = _run_runner(spark, monkeypatch, DqNotes(), closes={"A": (96.0, 100.0)})
+    c2 = {c["check_name"]: c for c in rep2["results"]}
+    assert c2["intraday_close_symbols_fixed_ratio_run_unexplained"]["metric"] == 1.0
+    assert rep2["close_ratio_runs"][0]["label"] is None
+    assert rep2["passed"] == base["passed"]
+    assert base["close_ratio_runs"] == [] and base["close_ratio_runs_total"] == 0

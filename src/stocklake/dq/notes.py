@@ -7,7 +7,10 @@ Ghi chú là DỮ LIỆU, không lọc gì ở raw/clean. Runner dùng chúng đ
   (stocklake.dq.verdict);
 - tính bộ số bỏ các ngày bất thường được đánh dấu `exclude_from: [<kiểm tra>]` khỏi kiểm tra đó
   (hiện chỉ có `volume_minute_gt_daily`); ngày không có trường này không bị loại khỏi kiểm tra nào;
-- gắn `note` vào các dòng xấu nhất rơi vào giai đoạn / khoảng trống nguồn / ngày đã biết.
+- gắn `note` vào các dòng xấu nhất rơi vào giai đoạn / khoảng trống nguồn / ngày đã biết;
+- gắn `label`/`note` của `known_price_basis_diffs` (nến ngày và nến phút của nguồn lệch hệ số điều
+  chỉnh giá) vào các chuỗi phiên có tỉ lệ giá đóng cửa phút/ngày đứng yên khớp mục đó; mục này
+  chỉ để giải thích, không loại gì khỏi kết luận nào.
 Python thuần, không import pyspark.
 """
 
@@ -77,11 +80,46 @@ class KnownAnomaly:
 
 
 @dataclass(frozen=True)
+class KnownPriceBasisDiff:
+    """Nến ngày và nến phút của một mã lệch hệ số điều chỉnh giá một tỉ lệ cố định.
+
+    `ratio` = giá nến phút / giá nến ngày trong [start, end] (`start` None = từ đầu dữ liệu).
+    """
+
+    symbol: str
+    start: date | None
+    end: date
+    ratio: float
+    label: str
+    note: str = ""
+
+    def matches(self, symbol: str, start: date, end: date, ratio: float, tolerance: float) -> bool:
+        """Cùng mã, [start, end] nằm trong khoảng của mục, tỉ lệ cách `ratio` <= tolerance."""
+        return (
+            symbol == self.symbol
+            and (self.start is None or start >= self.start)
+            and end <= self.end
+            and abs(ratio / self.ratio - 1.0) <= tolerance
+        )
+
+
+@dataclass(frozen=True)
 class DqNotes:
     known_periods: tuple[KnownPeriod, ...] = ()
     known_anomalies: tuple[KnownAnomaly, ...] = ()
     source: str | None = field(default=None, compare=False)
     known_source_gaps: tuple[KnownSourceGap, ...] = ()
+    known_price_basis_diffs: tuple[KnownPriceBasisDiff, ...] = ()
+
+    def price_basis_match(
+        self, symbol: str, start: date, end: date, ratio: float, tolerance: float = 0.002
+    ) -> KnownPriceBasisDiff | None:
+        """Mục `known_price_basis_diffs` khớp chuỗi phiên [start, end] của `symbol` có tỉ lệ
+        `ratio`; None nếu không có (các mục của một mã không chồng nhau)."""
+        for d in self.known_price_basis_diffs:
+            if d.matches(symbol, start, end, ratio, tolerance):
+                return d
+        return None
 
     def source_gap_pairs(self) -> tuple[tuple[str, date], ...]:
         """Mọi (mã, ngày) của `known_source_gaps`, theo thứ tự trong file."""
@@ -127,6 +165,7 @@ class DqNotes:
                 enc({**asdict(a), "symbols": list(a.symbols), "exclude_from": list(a.exclude_from)})
                 for a in self.known_anomalies
             ],
+            "known_price_basis_diffs": [enc(asdict(d)) for d in self.known_price_basis_diffs],
         }
 
 
@@ -175,9 +214,11 @@ def _list(v: Any, where: str) -> list[Any]:
     return v
 
 
-def _check_no_overlap(periods: Sequence[KnownPeriod]) -> None:
-    """Hai giai đoạn của cùng mã không được chồng nhau (mỗi (mã, ngày) thuộc tối đa một)."""
-    by_symbol: dict[str, list[tuple[int, KnownPeriod]]] = {}
+def _check_no_overlap(
+    periods: Sequence[KnownPeriod | KnownPriceBasisDiff], section: str = "known_periods"
+) -> None:
+    """Hai mục của cùng mã không được chồng nhau (mỗi (mã, ngày) thuộc tối đa một)."""
+    by_symbol: dict[str, list[tuple[int, KnownPeriod | KnownPriceBasisDiff]]] = {}
     for i, p in enumerate(periods):
         by_symbol.setdefault(p.symbol, []).append((i, p))
     for sym, items in by_symbol.items():
@@ -186,7 +227,7 @@ def _check_no_overlap(periods: Sequence[KnownPeriod]) -> None:
             # b.start >= a.start; chồng nhau khi a mở tới cuối hoặc b bắt đầu trước khi a kết thúc
             if a.end is None or b.start is None or b.start <= a.end:
                 raise ValueError(
-                    f"known_periods[{i}] và known_periods[{j}] ({sym}) chồng nhau: "
+                    f"{section}[{i}] và {section}[{j}] ({sym}) chồng nhau: "
                     f"[{a.start}, {a.end}] và [{b.start}, {b.end}]"
                 )
 
@@ -255,7 +296,29 @@ def parse_notes(conf: Mapping[str, Any] | None, source: str | None = None) -> Dq
                 exclude_from=excl,
             )
         )
-    return DqNotes(tuple(periods), tuple(anomalies), source, tuple(gaps))
+    diffs: list[KnownPriceBasisDiff] = []
+    for i, e in enumerate(_list(conf.get("known_price_basis_diffs"), "known_price_basis_diffs")):
+        w = f"known_price_basis_diffs[{i}]"
+        if not isinstance(e, Mapping):
+            raise ValueError(f"{w}: phải là mapping")
+        ratio = e.get("ratio")
+        if isinstance(ratio, bool) or not isinstance(ratio, (int, float)):
+            raise ValueError(f"{w}.ratio: cần số ({ratio!r})")
+        if not ratio > 0 or ratio == 1 or ratio != ratio:
+            raise ValueError(f"{w}.ratio: cần số > 0 và khác 1 ({ratio!r})")
+        d = KnownPriceBasisDiff(
+            symbol=_symbol(e.get("symbol"), w),
+            start=_date(e.get("start"), f"{w}.start", allow_none=True),
+            end=_date(e.get("end"), f"{w}.end"),  # type: ignore[arg-type]
+            ratio=float(ratio),
+            label=_text(e.get("label"), f"{w}.label", required=True),
+            note=_text(e.get("note"), f"{w}.note"),
+        )
+        if d.start and d.start > d.end:
+            raise ValueError(f"{w}: start {d.start} sau end {d.end}")
+        diffs.append(d)
+    _check_no_overlap(diffs, "known_price_basis_diffs")
+    return DqNotes(tuple(periods), tuple(anomalies), source, tuple(gaps), tuple(diffs))
 
 
 def load_dq_notes(settings: Any = None) -> DqNotes:

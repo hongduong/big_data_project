@@ -10,6 +10,7 @@ from stocklake.dq.notes import (
     DqNotes,
     KnownAnomaly,
     KnownPeriod,
+    KnownPriceBasisDiff,
     KnownSourceGap,
     annotate,
     load_dq_notes,
@@ -34,21 +35,23 @@ def test_repo_dq_notes_yaml_is_valid():
     ]
     periods = {(p.symbol, p.label): p for p in notes.known_periods[:4]}
     assert len(notes.known_anomalies) == 6
-    # khoảng trống nguồn: 8 mã, 77 (mã, ngày)
+    # khoảng trống nguồn: 10 mã, 95 (mã, ngày)
     gaps = {g.symbol: g for g in notes.known_source_gaps}
-    assert set(gaps) == {"BTT", "CLW", "COM", "DTT", "LGC", "PJT", "SBV", "SC5"}
+    assert set(gaps) == {"BTT", "CLW", "COM", "DTT", "HAS", "LGC", "PJT", "SBV", "SC5", "SPM"}
     assert {s: len(g.dates) for s, g in gaps.items()} == {
         "BTT": 4,
         "CLW": 6,
         "COM": 12,
         "DTT": 7,
+        "HAS": 8,
         "LGC": 6,
         "PJT": 11,
         "SBV": 20,
         "SC5": 11,
+        "SPM": 10,
     }
     pairs = notes.source_gap_pairs()
-    assert len(pairs) == len(set(pairs)) == 77
+    assert len(pairs) == len(set(pairs)) == 95
     for g in notes.known_source_gaps:
         assert g.label == "nguon_khong_co_nen_phut"
         assert f"cho {len(g.dates)} ngày" in g.note and "giữ nguyên ở raw và clean" in g.note
@@ -87,8 +90,8 @@ def test_repo_dq_notes_yaml_is_valid():
     assert js["known_anomalies"][0]["exclude_from"] == []
     assert js["known_anomalies"][1]["exclude_from"] == ["volume_minute_gt_daily"]
     assert {p["end"] for p in js["known_periods"]} >= {"2025-01-06", "2025-12-17"}
-    assert len(js["known_source_gaps"]) == 8
-    assert sum(len(g["dates"]) for g in js["known_source_gaps"]) == 77
+    assert len(js["known_source_gaps"]) == 10
+    assert sum(len(g["dates"]) for g in js["known_source_gaps"]) == 95
     json.dumps(js)
 
 
@@ -307,3 +310,128 @@ def test_parse_known_source_gaps_and_annotate():
     assert parse_notes({"known_periods": []}).known_source_gaps == ()
     assert parse_notes({"known_source_gaps": None}).source_gap_pairs() == ()
     assert DqNotes().to_json()["known_source_gaps"] == []
+
+
+def test_repo_known_price_basis_diffs():
+    pytest.importorskip("yaml")
+    notes = load_dq_notes(Settings(app_conf_dir=str(CONF_DIR)))
+    diffs = {d.symbol: d for d in notes.known_price_basis_diffs}
+    assert [d.symbol for d in notes.known_price_basis_diffs] == ["VBB", "VFG", "VNL", "SFI"]
+    assert {s: d.ratio for s, d in diffs.items()} == {
+        "VBB": 0.9646,
+        "VFG": 0.9755,
+        "VNL": 0.963,
+        "SFI": 0.96,
+    }
+    for d in diffs.values():
+        assert d.start is None and d.end == dt.date(2026, 11, 6)
+        assert d.label == "nen_ngay_chua_ap_dieu_chinh_2026_11_09" and d.note
+    js = notes.to_json()
+    assert len(js["known_price_basis_diffs"]) == 4
+    assert js["known_price_basis_diffs"][0]["end"] == "2026-11-06"
+    assert js["known_price_basis_diffs"][0]["start"] is None
+    json.dumps(js)
+
+
+def test_parse_known_price_basis_diffs_and_lookup():
+    notes = parse_notes(
+        {
+            "known_price_basis_diffs": [
+                {
+                    "symbol": "VBB",
+                    "start": "2026-01-01",
+                    "end": "2026-11-06",
+                    "ratio": 0.9646,
+                    "label": "lech",
+                    "note": " ghi chú ",
+                },
+                {
+                    "symbol": "VBB",
+                    "start": "2026-11-07",
+                    "end": "2026-12-01",
+                    "ratio": 2,
+                    "label": "z",
+                },
+                {"symbol": "SFI", "end": dt.date(2026, 11, 6), "ratio": 0.96, "label": "lech"},
+            ]
+        }
+    )
+    vbb, vbb2, sfi = notes.known_price_basis_diffs
+    assert vbb == KnownPriceBasisDiff(
+        "VBB", dt.date(2026, 1, 1), dt.date(2026, 11, 6), 0.9646, "lech", "ghi chú"
+    )
+    assert vbb2.ratio == 2.0 and sfi.start is None and sfi.note == ""
+    d1, d2 = dt.date(2026, 3, 1), dt.date(2026, 11, 6)
+    assert notes.price_basis_match("VBB", d1, d2, 0.9646) is vbb
+    assert notes.price_basis_match("VBB", d1, d2, 0.9646 * 1.0019) is vbb  # trong 0,2%
+    assert notes.price_basis_match("VBB", d1, d2, 0.9646 * 1.003) is None
+    assert notes.price_basis_match("VBB", dt.date(2025, 12, 31), d2, 0.9646) is None
+    assert notes.price_basis_match("VBB", d1, dt.date(2026, 11, 9), 0.9646) is None
+    assert notes.price_basis_match("SFI", dt.date(2000, 1, 1), d2, 0.96) is sfi
+    assert notes.price_basis_match("XYZ", d1, d2, 0.9646) is None
+    js = notes.to_json()["known_price_basis_diffs"]
+    assert js[0] == {
+        "symbol": "VBB",
+        "start": "2026-01-01",
+        "end": "2026-11-06",
+        "ratio": 0.9646,
+        "label": "lech",
+        "note": "ghi chú",
+    }
+    json.dumps(js)
+    # section tuỳ chọn
+    assert parse_notes({}).known_price_basis_diffs == ()
+    assert parse_notes({"known_price_basis_diffs": None}).known_price_basis_diffs == ()
+    assert DqNotes().to_json()["known_price_basis_diffs"] == []
+
+
+_OK = {"symbol": "VBB", "end": "2026-11-06", "ratio": 0.96, "label": "x"}
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {**_OK, "symbol": "vbb"},  # mã không viết hoa
+        {k: v for k, v in _OK.items() if k != "symbol"},
+        {k: v for k, v in _OK.items() if k != "end"},  # thiếu end
+        {k: v for k, v in _OK.items() if k != "ratio"},
+        {k: v for k, v in _OK.items() if k != "label"},
+        {**_OK, "ratio": 1},  # tỉ lệ 1 = không lệch
+        {**_OK, "ratio": 1.0},
+        {**_OK, "ratio": 0},
+        {**_OK, "ratio": -0.5},
+        {**_OK, "ratio": "0.96"},
+        {**_OK, "ratio": True},
+        {**_OK, "start": "2026-11-07"},  # start sau end
+        {**_OK, "end": "11/06/2026"},
+        "VBB",
+    ],
+)
+def test_parse_rejects_malformed_price_basis_diff(entry):
+    with pytest.raises(ValueError):
+        parse_notes({"known_price_basis_diffs": [entry]})
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        # hai mục cùng mã chồng nhau
+        [
+            {**_OK, "end": "2026-11-06"},
+            {**_OK, "start": "2026-11-06", "end": "2026-12-01"},
+        ],
+        [{**_OK, "start": "2026-01-01"}, {**_OK, "end": "2026-02-01"}],  # mục sau mở từ đầu
+    ],
+)
+def test_parse_rejects_overlapping_price_basis_diffs(entries):
+    with pytest.raises(ValueError, match="chồng nhau"):
+        parse_notes({"known_price_basis_diffs": entries})
+
+
+def test_price_basis_diffs_section_must_be_list_and_other_symbols_may_overlap():
+    with pytest.raises(ValueError):
+        parse_notes({"known_price_basis_diffs": {"symbol": "VBB"}})
+    notes = parse_notes(
+        {"known_price_basis_diffs": [_OK, {**_OK, "symbol": "VFG", "ratio": 0.9755}]}
+    )
+    assert len(notes.known_price_basis_diffs) == 2

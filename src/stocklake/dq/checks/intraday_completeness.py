@@ -85,21 +85,27 @@ def intraday_per_day(intraday_df: DataFrame, symbols: Sequence[str] | None = Non
     """Lần quét DUY NHẤT bảng nến phút mà runner cần: một dòng mỗi (symbol, trade_date) có nến.
 
     Cột: symbol, trade_date, n_bars, first_bar_ts, last_bar_ts, minute_volume (tổng volume nến
-    phút; null nếu mọi volume null). Runner cache kết quả rồi truyền `per_day_df` cho các hàm khác.
+    phút; null nếu mọi volume null). Nếu `intraday_df` có cột `close` thì thêm `last_close` =
+    close của nến có bar_ts lớn nhất trong ngày (dùng cho `intraday_close`, khỏi quét lại).
+    Runner cache kết quả rồi truyền `per_day_df` cho các hàm khác.
     """
     from pyspark.sql import functions as F
 
-    df = intraday_df.select(
-        "symbol", "bar_ts", F.col("trade_date").cast("date").alias("trade_date"), "volume"
-    )
+    with_close = "close" in intraday_df.columns
+    cols = ["symbol", "bar_ts", F.col("trade_date").cast("date").alias("trade_date"), "volume"]
+    df = intraday_df.select(*cols, *(["close"] if with_close else []))
     if symbols:
         df = df.filter(F.col("symbol").isin(list(symbols)))
-    return df.groupBy("symbol", "trade_date").agg(
+    aggs = [
         F.count(F.lit(1)).cast("long").alias("n_bars"),
         F.min("bar_ts").alias("first_bar_ts"),
         F.max("bar_ts").alias("last_bar_ts"),
         F.sum(F.col("volume").cast("double")).alias("minute_volume"),
-    )
+    ]
+    if with_close:
+        # struct so sánh theo bar_ts trước: lấy close của nến cuối ngày (max_by cần Spark 3.3+)
+        aggs.append(F.max(F.struct("bar_ts", "close"))["close"].alias("last_close"))
+    return df.groupBy("symbol", "trade_date").agg(*aggs)
 
 
 def _per_day_or_compute(
