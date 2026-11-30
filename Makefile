@@ -382,13 +382,15 @@ dq-intraday:
 	@echo "== DQ intraday_1m: day coverage vs VNINDEX calendar, minute vs daily volume"
 	@$(call spark_job,$(JOBS_DIR)/dq/intraday_dq.py $(DQ_ARGS))
 
-# Order: daily ingest, minute history, replay (run_id + sent from its JSON line), stream once,
+# Order: Kafka topics, daily ingest, minute history, replay (run_id + sent from its JSON line), stream once,
 # verify, clean, DQ, then the Parquet listing. Any failing step stops the recipe non-zero.
 # The history step passes --allow-trading-hours only because the sample is small (10 symbols,
 # a few requests each for the current year); the VN30 wave must never use it.
 # DQ runs with --no-write: e2e prints the results without appending to curated/dq_report;
 # pass/fail against the approved thresholds is in the job's JSON line, not its exit code.
 e2e-sample:
+	@# Topics first: on fresh volumes (after clean-all) Kafka has none and does not auto-create them.
+	@$(MAKE) --no-print-directory topics
 	@$(MAKE) --no-print-directory ingest-daily
 	@$(MAKE) --no-print-directory ingest-intraday-history HIST_GROUP=sample SYMBOLS= \
 	  HIST_ARGS=--allow-trading-hours
