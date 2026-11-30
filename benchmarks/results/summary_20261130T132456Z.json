@@ -1,0 +1,76 @@
+{
+  "run_ts": "2026-11-30T13:24:56+00:00",
+  "results_dir": "/work/benchmarks/results",
+  "official_only": true,
+  "curated": "hdfs:/data/curated",
+  "charts": [
+    {
+      "topic": "storage",
+      "png": "summary_storage.png",
+      "source": "storage_storage-20261130T123038Z.json",
+      "run_id": "storage-20261130T123038Z",
+      "run_ts": "2026-11-30T12:45:19+00:00",
+      "trial": false
+    },
+    {
+      "topic": "scaleout",
+      "png": "summary_scaleout.png",
+      "source": "scaleout_scaleout-20261130T124546Z.json",
+      "run_id": "scaleout-20261130T124546Z",
+      "run_ts": "2026-11-30T12:51:14+00:00",
+      "trial": false
+    },
+    {
+      "topic": "streaming",
+      "png": "summary_streaming.png",
+      "source": "streaming_streaming-20261130T125121Z.json",
+      "run_id": "streaming-20261130T125121Z",
+      "run_ts": "2026-11-30T13:16:56+00:00",
+      "trial": false
+    },
+    {
+      "topic": "fault_tolerance",
+      "png": "summary_fault_tolerance.png",
+      "source": "fault_tolerance_fault_tolerance-20261130T131717Z.json",
+      "run_id": "fault_tolerance-20261130T131717Z",
+      "run_ts": "2026-11-30T13:21:54+00:00",
+      "trial": false
+    },
+    {
+      "topic": "fault_consumer",
+      "png": "summary_fault_consumer.png",
+      "source": "fault_tolerance_fault_tolerance-consumer-20261130T132208Z.json",
+      "run_id": "fault_tolerance-consumer-20261130T132208Z",
+      "run_ts": "2026-11-30T13:24:17+00:00",
+      "trial": false
+    },
+    {
+      "topic": "dq",
+      "png": "summary_dq.png",
+      "source": "curated/dq_report",
+      "run_ids": {
+        "nến phút": "dq-intraday-20261129T044739-d0dd4a",
+        "bảng batch": "dq-tables-20261129T044636-aa3b18"
+      }
+    },
+    {
+      "topic": "dq_history",
+      "png": "summary_dq_history.png",
+      "source": "curated/dq_report",
+      "runs": 17
+    },
+    {
+      "topic": "ml",
+      "png": "summary_ml.png",
+      "source": "curated/ml_results",
+      "run_id": "ml-20261130T120205-a9de45"
+    },
+    {
+      "topic": "ml_guard",
+      "png": "summary_ml_guard.png",
+      "source": "curated/ml_leakage_guard",
+      "run_id": "ml-20261130T120205-a9de45"
+    }
+  ],
+  "skipped": []
+}
