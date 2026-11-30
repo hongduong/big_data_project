@@ -389,6 +389,25 @@ Kết quả mô hình baseline và leakage test
 | `test_start` | date | không |  |
 | `test_end` | date | không |  |
 
+## curated.ml_leakage_guard
+
+Số dòng bộ kiểm chặn rò rỉ bắt được theo từng kịch bản của một lần chạy ML
+
+- Khoá chính: `run_id`, `scenario`
+
+| Cột | Kiểu | Null | Mô tả |
+|---|---|---|---|
+| `run_id` | string | không | Khớp run_id của ml_results |
+| `scenario` | string | không | clean hoặc một kịch bản leak_* |
+| `rule` | string | không | Luật thời điểm bộ kiểm áp cho kịch bản |
+| `rows_checked` | long | không | Số dòng có nhãn được kiểm |
+| `violations` | long | không | Số dòng vi phạm luật (feature có sau thời điểm dự đoán t 15:30 VN) |
+| `rows_using_unavailable` | long | có | Số dòng dùng quan sát vĩ mô/S&P 500 chưa có lúc dự đoán (chỉ rò rỉ 2) |
+| `rows_using_unavailable_macro_vol` | long | có | Như trên, riêng macro_vol_20d |
+| `rows_using_unavailable_sp500` | long | có | Như trên, riêng sp500_ret_1d |
+| `expected_violations` | boolean | không | Kịch bản cố ý rò rỉ theo thời điểm |
+| `run_ts` | timestamp | không |  |
+
 ## curated.benchmark_results
 
 Số đo benchmark

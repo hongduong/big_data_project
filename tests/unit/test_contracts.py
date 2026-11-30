@@ -47,6 +47,7 @@ PLAN_TABLES = {
         "symbol_daily_features",
         "dq_report",
         "ml_results",
+        "ml_leakage_guard",
         "benchmark_results",
     },
 }

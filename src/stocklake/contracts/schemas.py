@@ -418,6 +418,44 @@ CURATED_ML_RESULTS = TableSchema(
     description="Kết quả mô hình baseline và leakage test",
 )
 
+CURATED_ML_LEAKAGE_GUARD = TableSchema(
+    name="ml_leakage_guard",
+    layer="curated",
+    columns=(
+        _c("run_id", "string", description="Khớp run_id của ml_results"),
+        _c("scenario", "string", description="clean hoặc một kịch bản leak_*"),
+        _c("rule", "string", description="Luật thời điểm bộ kiểm áp cho kịch bản"),
+        _c("rows_checked", "long", description="Số dòng có nhãn được kiểm"),
+        _c(
+            "violations",
+            "long",
+            description="Số dòng vi phạm luật (feature có sau thời điểm dự đoán t 15:30 VN)",
+        ),
+        _c(
+            "rows_using_unavailable",
+            "long",
+            nullable=True,
+            description="Số dòng dùng quan sát vĩ mô/S&P 500 chưa có lúc dự đoán (chỉ rò rỉ 2)",
+        ),
+        _c(
+            "rows_using_unavailable_macro_vol",
+            "long",
+            nullable=True,
+            description="Như trên, riêng macro_vol_20d",
+        ),
+        _c(
+            "rows_using_unavailable_sp500",
+            "long",
+            nullable=True,
+            description="Như trên, riêng sp500_ret_1d",
+        ),
+        _c("expected_violations", "boolean", description="Kịch bản cố ý rò rỉ theo thời điểm"),
+        _c("run_ts", "timestamp"),
+    ),
+    primary_key=("run_id", "scenario"),
+    description="Số dòng bộ kiểm chặn rò rỉ bắt được theo từng kịch bản của một lần chạy ML",
+)
+
 CURATED_BENCHMARK_RESULTS = TableSchema(
     name="benchmark_results",
     layer="curated",
@@ -456,6 +494,7 @@ ALL_SCHEMAS: tuple[TableSchema, ...] = (
     CURATED_SYMBOL_DAILY_FEATURES,
     CURATED_DQ_REPORT,
     CURATED_ML_RESULTS,
+    CURATED_ML_LEAKAGE_GUARD,
     CURATED_BENCHMARK_RESULTS,
 )
 
