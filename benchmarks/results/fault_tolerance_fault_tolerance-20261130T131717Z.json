@@ -1,0 +1,1559 @@
+{
+  "suite": "fault_tolerance",
+  "run_id": "fault_tolerance-20261130T131717Z",
+  "run_ts": "2026-11-30T13:21:54+00:00",
+  "trial": false,
+  "config": {
+    "scenarios": [
+      "datanode",
+      "worker"
+    ],
+    "targets": [
+      "datanode2",
+      "spark-worker2"
+    ],
+    "kill_after": null,
+    "kill_fraction": 0.4,
+    "kill_reference": "giây kể từ sự kiện main_started của job (nhóm job bench_main)",
+    "replicate_datanode": 1,
+    "replicate_worker": 2,
+    "observe_dead": 90.0,
+    "poll_interval": 2.0,
+    "dfs.namenode.heartbeat.recheck-interval": "15000",
+    "dfs.heartbeat.interval": "1",
+    "expected_dead_detect_seconds": 40.0,
+    "dfs.replication": "2",
+    "out_base": "/bench/fault_tolerance/fault_tolerance-20261130T131717Z",
+    "trial": false
+  },
+  "env": {
+    "git_commit": "a0cc459",
+    "git_dirty": true,
+    "spark_image": "sha256:8977beddc741",
+    "spark_version": "3.5.9",
+    "alive_workers": 3,
+    "host": "Linux 7.0.0-44-generic x86_64"
+  },
+  "rows": [
+    {
+      "case": "datanode/baseline",
+      "metric": "job_seconds",
+      "value": 23.218,
+      "unit": "s"
+    },
+    {
+      "case": "datanode/baseline",
+      "metric": "job_succeeded",
+      "value": 1.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/baseline",
+      "metric": "main_seconds",
+      "value": 10.774,
+      "unit": "s"
+    },
+    {
+      "case": "datanode/baseline",
+      "metric": "output_rows",
+      "value": 300270.0,
+      "unit": "rows"
+    },
+    {
+      "case": "datanode/baseline",
+      "metric": "failed_tasks",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/baseline",
+      "metric": "killed_tasks",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/baseline",
+      "metric": "stage_attempts_retried",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/baseline",
+      "metric": "executors_lost",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "job_seconds",
+      "value": 84.744,
+      "unit": "s"
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "job_succeeded",
+      "value": 1.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "main_seconds",
+      "value": 71.272,
+      "unit": "s"
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "output_rows",
+      "value": 300270.0,
+      "unit": "rows"
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "failed_tasks",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "killed_tasks",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "stage_attempts_retried",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "executors_lost",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "result_matches_baseline",
+      "value": 1.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "job_seconds_delta",
+      "value": 61.526,
+      "unit": "s"
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "dead_detect_seconds",
+      "value": 39.82,
+      "unit": "s"
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "fsck_after_corrupt_blocks",
+      "value": 0.0,
+      "unit": "blocks"
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "fsck_after_healthy",
+      "value": 1.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "fsck_after_missing_blocks",
+      "value": 0.0,
+      "unit": "blocks"
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "fsck_after_under_replicated",
+      "value": 0.0,
+      "unit": "blocks"
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "kill_after_seconds",
+      "value": 4.3,
+      "unit": "s"
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "killed",
+      "value": 1.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "killed_during_main",
+      "value": 1.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "live_datanodes_min",
+      "value": 2.0,
+      "unit": null
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "live_recovery_seconds",
+      "value": 18.9,
+      "unit": "s"
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "missing_blocks_peak",
+      "value": 0.0,
+      "unit": "blocks"
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "recovery_seconds",
+      "value": 20.98,
+      "unit": "s"
+    },
+    {
+      "case": "datanode/kill",
+      "metric": "under_replicated_blocks_peak",
+      "value": 7197.0,
+      "unit": "blocks"
+    },
+    {
+      "case": "worker/baseline",
+      "metric": "job_seconds",
+      "value": 27.433,
+      "unit": "s"
+    },
+    {
+      "case": "worker/baseline",
+      "metric": "job_succeeded",
+      "value": 1.0,
+      "unit": null
+    },
+    {
+      "case": "worker/baseline",
+      "metric": "main_seconds",
+      "value": 14.624,
+      "unit": "s"
+    },
+    {
+      "case": "worker/baseline",
+      "metric": "output_rows",
+      "value": 600540.0,
+      "unit": "rows"
+    },
+    {
+      "case": "worker/baseline",
+      "metric": "failed_tasks",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "worker/baseline",
+      "metric": "killed_tasks",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "worker/baseline",
+      "metric": "stage_attempts_retried",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "worker/baseline",
+      "metric": "executors_lost",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "worker/kill",
+      "metric": "job_seconds",
+      "value": 29.216,
+      "unit": "s"
+    },
+    {
+      "case": "worker/kill",
+      "metric": "job_succeeded",
+      "value": 1.0,
+      "unit": null
+    },
+    {
+      "case": "worker/kill",
+      "metric": "main_seconds",
+      "value": 15.826,
+      "unit": "s"
+    },
+    {
+      "case": "worker/kill",
+      "metric": "output_rows",
+      "value": 600540.0,
+      "unit": "rows"
+    },
+    {
+      "case": "worker/kill",
+      "metric": "failed_tasks",
+      "value": 2.0,
+      "unit": null
+    },
+    {
+      "case": "worker/kill",
+      "metric": "killed_tasks",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "worker/kill",
+      "metric": "stage_attempts_retried",
+      "value": 0.0,
+      "unit": null
+    },
+    {
+      "case": "worker/kill",
+      "metric": "executors_lost",
+      "value": 1.0,
+      "unit": null
+    },
+    {
+      "case": "worker/kill",
+      "metric": "result_matches_baseline",
+      "value": 1.0,
+      "unit": null
+    },
+    {
+      "case": "worker/kill",
+      "metric": "job_seconds_delta",
+      "value": 1.783,
+      "unit": "s"
+    },
+    {
+      "case": "worker/kill",
+      "metric": "alive_workers_min",
+      "value": 2.0,
+      "unit": null
+    },
+    {
+      "case": "worker/kill",
+      "metric": "kill_after_seconds",
+      "value": 5.8,
+      "unit": "s"
+    },
+    {
+      "case": "worker/kill",
+      "metric": "killed",
+      "value": 1.0,
+      "unit": null
+    },
+    {
+      "case": "worker/kill",
+      "metric": "killed_during_main",
+      "value": 1.0,
+      "unit": null
+    },
+    {
+      "case": "worker/kill",
+      "metric": "recovery_seconds",
+      "value": 4.48,
+      "unit": "s"
+    },
+    {
+      "case": "worker/kill",
+      "metric": "worker_lost_detect_seconds",
+      "value": 0.84,
+      "unit": "s"
+    }
+  ],
+  "notes": [
+    "Một máy vật lý (Docker Compose): minh hoạ cơ chế chịu lỗi, không đại diện cụm nhiều máy.",
+    "hdfs-site.xml đã chỉnh heartbeat để phát hiện DataNode chết sau ~40s (mặc định Hadoop 630s)."
+  ],
+  "details": {
+    "preflight": {
+      "health_ok": true,
+      "report": {
+        "live": 3,
+        "dead": 0,
+        "live_hosts": [
+          "datanode1",
+          "datanode2",
+          "datanode3"
+        ],
+        "dead_hosts": [],
+        "under_replicated": 0,
+        "missing": 0,
+        "corrupt_replicas": 0,
+        "dfs_used": 2534761898,
+        "dfs_remaining": 606105329664
+      },
+      "safemode": "OFF",
+      "fsck_data": {
+        "status": "HEALTHY",
+        "total_files": 10386,
+        "total_blocks": 10378,
+        "under_replicated": 0,
+        "missing": 0,
+        "corrupt": 0,
+        "missing_replicas": 0,
+        "healthy": true
+      },
+      "low_replication_files": 0,
+      "jmx": {
+        "live": 3,
+        "dead": 0,
+        "stale": 0,
+        "under_replicated": 0,
+        "missing": 0,
+        "corrupt": 0,
+        "pending_replication": 0,
+        "fs_state": "Operational"
+      },
+      "master": {
+        "alive_hosts": [
+          "spark-worker1",
+          "spark-worker2",
+          "spark-worker3"
+        ],
+        "alive_ids": {
+          "spark-worker1": [
+            "worker-20261124043409-spark-worker1-38803"
+          ],
+          "spark-worker2": [
+            "worker-20261130124756-spark-worker2-34445"
+          ],
+          "spark-worker3": [
+            "worker-20261130124937-spark-worker3-33823"
+          ]
+        },
+        "alive_entries": 3,
+        "dead_hosts": [],
+        "active_apps": []
+      }
+    },
+    "datanode": {
+      "target": "datanode2",
+      "replicate": 1,
+      "baseline": {
+        "returncode": 0,
+        "succeeded": true,
+        "job_seconds": 23.218,
+        "result": {
+          "event": "result",
+          "scenario": "datanode",
+          "phase": "baseline",
+          "app_id": "app-20261130131746-0437",
+          "replicate": 1,
+          "input_path": "/data/clean/intraday_1m",
+          "out_path": "/bench/fault_tolerance/fault_tolerance-20261130T131717Z/datanode/baseline",
+          "shuffle_partitions": 12,
+          "lock_waited_s": 0.631,
+          "input_bytes": 351554068,
+          "input_files": 40,
+          "main_seconds": 10.774,
+          "lock_lost": false,
+          "out_rows": 300270,
+          "input_rows_x_replicate": 26921142,
+          "volume_sum": 585358894100,
+          "checksum": 150210918960429,
+          "verify_seconds": 0.939,
+          "total_seconds": 17.463,
+          "failed_tasks": 0,
+          "killed_tasks": 0,
+          "stage_attempts_retried": 0,
+          "stage_attempts_failed": 0,
+          "stage_attempts": 8,
+          "executors_total": 3,
+          "executors_lost": 0,
+          "executors_lost_detail": [],
+          "executor_failed_tasks": 0
+        },
+        "error": null,
+        "stderr_tail": []
+      },
+      "kill": {
+        "returncode": 0,
+        "succeeded": true,
+        "job_seconds": 84.744,
+        "result": {
+          "event": "result",
+          "scenario": "datanode",
+          "phase": "kill",
+          "app_id": "app-20261130131817-0438",
+          "replicate": 1,
+          "input_path": "/data/clean/intraday_1m",
+          "out_path": "/bench/fault_tolerance/fault_tolerance-20261130T131717Z/datanode/kill",
+          "shuffle_partitions": 12,
+          "lock_waited_s": 0.63,
+          "input_bytes": 351554068,
+          "input_files": 40,
+          "main_seconds": 71.272,
+          "lock_lost": false,
+          "out_rows": 300270,
+          "input_rows_x_replicate": 26921142,
+          "volume_sum": 585358894100,
+          "checksum": 150210918960429,
+          "verify_seconds": 1.005,
+          "total_seconds": 78.043,
+          "failed_tasks": 0,
+          "killed_tasks": 0,
+          "stage_attempts_retried": 0,
+          "stage_attempts_failed": 0,
+          "stage_attempts": 8,
+          "executors_total": 3,
+          "executors_lost": 0,
+          "executors_lost_detail": [],
+          "executor_failed_tasks": 0
+        },
+        "error": null,
+        "stderr_tail": [],
+        "kill": {
+          "target": "datanode2",
+          "kill_after_seconds": 4.3,
+          "killed": true,
+          "state_before_stop": {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 0.09
+          },
+          "main_elapsed_at_stop": 4.41,
+          "stop_command_seconds": 0.25,
+          "killed_during_main": true,
+          "down_seconds": 73.1,
+          "recovery": {
+            "live_recovery_seconds": 18.9,
+            "recovery_seconds": 20.98,
+            "samples": [
+              {
+                "live": 2,
+                "dead": 1,
+                "stale": 0,
+                "under_replicated": 7173,
+                "missing": 0,
+                "corrupt": 0,
+                "pending_replication": 4,
+                "fs_state": "Operational",
+                "t": 0.21
+              },
+              {
+                "live": 2,
+                "dead": 1,
+                "stale": 0,
+                "under_replicated": 7169,
+                "missing": 0,
+                "corrupt": 0,
+                "pending_replication": 4,
+                "fs_state": "Operational",
+                "t": 2.29
+              },
+              {
+                "live": 2,
+                "dead": 1,
+                "stale": 0,
+                "under_replicated": 7169,
+                "missing": 0,
+                "corrupt": 0,
+                "pending_replication": 4,
+                "fs_state": "Operational",
+                "t": 4.37
+              },
+              {
+                "live": 2,
+                "dead": 1,
+                "stale": 0,
+                "under_replicated": 7165,
+                "missing": 0,
+                "corrupt": 0,
+                "pending_replication": 4,
+                "fs_state": "Operational",
+                "t": 6.44
+              },
+              {
+                "live": 2,
+                "dead": 1,
+                "stale": 0,
+                "under_replicated": 7161,
+                "missing": 0,
+                "corrupt": 0,
+                "pending_replication": 4,
+                "fs_state": "Operational",
+                "t": 8.52
+              },
+              {
+                "live": 2,
+                "dead": 1,
+                "stale": 0,
+                "under_replicated": 7161,
+                "missing": 0,
+                "corrupt": 0,
+                "pending_replication": 4,
+                "fs_state": "Operational",
+                "t": 10.6
+              },
+              {
+                "live": 2,
+                "dead": 1,
+                "stale": 0,
+                "under_replicated": 7157,
+                "missing": 0,
+                "corrupt": 0,
+                "pending_replication": 4,
+                "fs_state": "Operational",
+                "t": 12.67
+              },
+              {
+                "live": 2,
+                "dead": 1,
+                "stale": 0,
+                "under_replicated": 7153,
+                "missing": 0,
+                "corrupt": 0,
+                "pending_replication": 4,
+                "fs_state": "Operational",
+                "t": 14.75
+              },
+              {
+                "live": 2,
+                "dead": 1,
+                "stale": 0,
+                "under_replicated": 7153,
+                "missing": 0,
+                "corrupt": 0,
+                "pending_replication": 4,
+                "fs_state": "Operational",
+                "t": 16.82
+              },
+              {
+                "live": 3,
+                "dead": 0,
+                "stale": 0,
+                "under_replicated": 7149,
+                "missing": 0,
+                "corrupt": 0,
+                "pending_replication": 4,
+                "fs_state": "Operational",
+                "t": 18.9
+              },
+              {
+                "live": 3,
+                "dead": 0,
+                "stale": 0,
+                "under_replicated": 0,
+                "missing": 0,
+                "corrupt": 0,
+                "pending_replication": 0,
+                "fs_state": "Operational",
+                "t": 20.98
+              }
+            ]
+          }
+        },
+        "samples": [
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 0.34
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 2.42
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 4.5
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 6.57
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 8.65
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 10.73
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 12.8
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 14.88
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 16.96
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 19.03
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 21.11
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 23.19
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 25.28
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 27.36
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 29.44
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 0,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 31.51
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 1,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 33.59
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 1,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 35.67
+          },
+          {
+            "live": 3,
+            "dead": 0,
+            "stale": 1,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 37.74
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 1,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 39.82
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 1,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 41.9
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 1,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 43.97
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 1,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 46.05
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 1,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 48.12
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 1,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 50.2
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 1,
+            "under_replicated": 0,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 0,
+            "fs_state": "Operational",
+            "t": 52.28
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 0,
+            "under_replicated": 7197,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 4,
+            "fs_state": "Operational",
+            "t": 54.35
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 0,
+            "under_replicated": 7197,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 4,
+            "fs_state": "Operational",
+            "t": 56.43
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 0,
+            "under_replicated": 7193,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 4,
+            "fs_state": "Operational",
+            "t": 58.51
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 0,
+            "under_replicated": 7189,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 4,
+            "fs_state": "Operational",
+            "t": 60.59
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 0,
+            "under_replicated": 7189,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 4,
+            "fs_state": "Operational",
+            "t": 62.69
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 0,
+            "under_replicated": 7185,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 4,
+            "fs_state": "Operational",
+            "t": 64.79
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 0,
+            "under_replicated": 7181,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 4,
+            "fs_state": "Operational",
+            "t": 66.86
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 0,
+            "under_replicated": 7177,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 4,
+            "fs_state": "Operational",
+            "t": 68.94
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 0,
+            "under_replicated": 7177,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 4,
+            "fs_state": "Operational",
+            "t": 71.02
+          },
+          {
+            "live": 2,
+            "dead": 1,
+            "stale": 0,
+            "under_replicated": 7173,
+            "missing": 0,
+            "corrupt": 0,
+            "pending_replication": 4,
+            "fs_state": "Operational",
+            "t": 73.1
+          }
+        ],
+        "compare": {
+          "matches": true,
+          "diffs": [],
+          "input_changed": false
+        },
+        "hdfs_summary": {
+          "samples": 36,
+          "dead_detect_seconds": 39.82,
+          "stale_detect_seconds": 33.59,
+          "live_min": 2,
+          "under_replicated_peak": 7197,
+          "missing_peak": 0
+        },
+        "extra": {
+          "kill_after_seconds": [
+            4.3,
+            "s"
+          ],
+          "killed": [
+            1,
+            null
+          ],
+          "killed_during_main": [
+            1,
+            null
+          ],
+          "recovery_seconds": [
+            20.98,
+            "s"
+          ],
+          "under_replicated_blocks_peak": [
+            7197,
+            "blocks"
+          ],
+          "missing_blocks_peak": [
+            0,
+            "blocks"
+          ],
+          "live_datanodes_min": [
+            2,
+            null
+          ],
+          "dead_detect_seconds": [
+            39.82,
+            "s"
+          ],
+          "live_recovery_seconds": [
+            18.9,
+            "s"
+          ],
+          "fsck_after_healthy": [
+            1,
+            null
+          ],
+          "fsck_after_missing_blocks": [
+            0,
+            "blocks"
+          ],
+          "fsck_after_corrupt_blocks": [
+            0,
+            "blocks"
+          ],
+          "fsck_after_under_replicated": [
+            0,
+            "blocks"
+          ]
+        }
+      },
+      "health_wait_seconds": 6.9,
+      "hdfs_after": {
+        "report": {
+          "live": 3,
+          "dead": 0,
+          "live_hosts": [
+            "datanode1",
+            "datanode2",
+            "datanode3"
+          ],
+          "dead_hosts": [],
+          "under_replicated": 0,
+          "missing": 0,
+          "corrupt_replicas": 0,
+          "dfs_used": 2561763560,
+          "dfs_remaining": 610178764800
+        },
+        "fsck /data": {
+          "status": "HEALTHY",
+          "total_files": 10386,
+          "total_blocks": 10378,
+          "under_replicated": 0,
+          "missing": 0,
+          "corrupt": 0,
+          "missing_replicas": 0,
+          "healthy": true
+        },
+        "fsck /bench/fault_tolerance/fault_tolerance-20261130T131717Z": {
+          "status": "HEALTHY",
+          "total_files": 16,
+          "total_blocks": 14,
+          "under_replicated": 0,
+          "missing": 0,
+          "corrupt": 0,
+          "missing_replicas": 0,
+          "healthy": true
+        }
+      }
+    },
+    "health_before_worker": 6.9,
+    "worker": {
+      "target": "spark-worker2",
+      "replicate": 2,
+      "baseline": {
+        "returncode": 0,
+        "succeeded": true,
+        "job_seconds": 27.433,
+        "result": {
+          "event": "result",
+          "scenario": "worker",
+          "phase": "baseline",
+          "app_id": "app-20261130132030-0439",
+          "replicate": 2,
+          "input_path": "/data/clean/intraday_1m",
+          "out_path": "/bench/fault_tolerance/fault_tolerance-20261130T131717Z/worker/baseline",
+          "shuffle_partitions": 12,
+          "lock_waited_s": 0.563,
+          "input_bytes": 351554068,
+          "input_files": 40,
+          "main_seconds": 14.624,
+          "lock_lost": false,
+          "out_rows": 600540,
+          "input_rows_x_replicate": 53842284,
+          "volume_sum": 1170717788200,
+          "checksum": 300557085423183,
+          "verify_seconds": 1.062,
+          "total_seconds": 21.369,
+          "failed_tasks": 0,
+          "killed_tasks": 0,
+          "stage_attempts_retried": 0,
+          "stage_attempts_failed": 0,
+          "stage_attempts": 8,
+          "executors_total": 3,
+          "executors_lost": 0,
+          "executors_lost_detail": [],
+          "executor_failed_tasks": 0
+        },
+        "error": null,
+        "stderr_tail": []
+      },
+      "kill": {
+        "returncode": 0,
+        "succeeded": true,
+        "job_seconds": 29.216,
+        "result": {
+          "event": "result",
+          "scenario": "worker",
+          "phase": "kill",
+          "app_id": "app-20261130132104-0440",
+          "replicate": 2,
+          "input_path": "/data/clean/intraday_1m",
+          "out_path": "/bench/fault_tolerance/fault_tolerance-20261130T131717Z/worker/kill",
+          "shuffle_partitions": 12,
+          "lock_waited_s": 0.617,
+          "input_bytes": 351554068,
+          "input_files": 40,
+          "main_seconds": 15.826,
+          "lock_lost": false,
+          "out_rows": 600540,
+          "input_rows_x_replicate": 53842284,
+          "volume_sum": 1170717788200,
+          "checksum": 300557085423183,
+          "verify_seconds": 0.804,
+          "total_seconds": 22.294,
+          "failed_tasks": 2,
+          "killed_tasks": 0,
+          "stage_attempts_retried": 0,
+          "stage_attempts_failed": 0,
+          "stage_attempts": 8,
+          "executors_total": 3,
+          "executors_lost": 1,
+          "executors_lost_detail": [
+            {
+              "id": "1",
+              "host": "spark-worker2",
+              "reason": "Worker shutting down"
+            }
+          ],
+          "executor_failed_tasks": 1
+        },
+        "error": null,
+        "stderr_tail": [],
+        "kill": {
+          "target": "spark-worker2",
+          "kill_after_seconds": 5.8,
+          "killed": true,
+          "state_before_stop": {
+            "alive_hosts": [
+              "spark-worker1",
+              "spark-worker2",
+              "spark-worker3"
+            ],
+            "alive_ids": {
+              "spark-worker1": [
+                "worker-20261124043409-spark-worker1-38803"
+              ],
+              "spark-worker2": [
+                "worker-20261130124756-spark-worker2-34445"
+              ],
+              "spark-worker3": [
+                "worker-20261130124937-spark-worker3-33823"
+              ]
+            },
+            "alive_entries": 3,
+            "dead_hosts": [],
+            "active_apps": [
+              {
+                "id": "app-20261130132104-0440",
+                "name": "bench_fault_worker_kill",
+                "state": "RUNNING"
+              }
+            ],
+            "t": 0.17
+          },
+          "main_elapsed_at_stop": 5.99,
+          "stop_command_seconds": 0.73,
+          "killed_during_main": true,
+          "down_seconds": 13.43,
+          "recovery": {
+            "recovery_seconds": 4.48,
+            "samples": [
+              {
+                "alive_hosts": [
+                  "spark-worker1",
+                  "spark-worker3"
+                ],
+                "alive_ids": {
+                  "spark-worker1": [
+                    "worker-20261124043409-spark-worker1-38803"
+                  ],
+                  "spark-worker3": [
+                    "worker-20261130124937-spark-worker3-33823"
+                  ]
+                },
+                "alive_entries": 2,
+                "dead_hosts": [
+                  "spark-worker2"
+                ],
+                "active_apps": [],
+                "t": 0.28
+              },
+              {
+                "alive_hosts": [
+                  "spark-worker1",
+                  "spark-worker3"
+                ],
+                "alive_ids": {
+                  "spark-worker1": [
+                    "worker-20261124043409-spark-worker1-38803"
+                  ],
+                  "spark-worker3": [
+                    "worker-20261130124937-spark-worker3-33823"
+                  ]
+                },
+                "alive_entries": 2,
+                "dead_hosts": [
+                  "spark-worker2"
+                ],
+                "active_apps": [],
+                "t": 2.39
+              },
+              {
+                "alive_hosts": [
+                  "spark-worker1",
+                  "spark-worker2",
+                  "spark-worker3"
+                ],
+                "alive_ids": {
+                  "spark-worker1": [
+                    "worker-20261124043409-spark-worker1-38803"
+                  ],
+                  "spark-worker2": [
+                    "worker-20261130132132-spark-worker2-35603"
+                  ],
+                  "spark-worker3": [
+                    "worker-20261130124937-spark-worker3-33823"
+                  ]
+                },
+                "alive_entries": 3,
+                "dead_hosts": [
+                  "spark-worker2"
+                ],
+                "active_apps": [],
+                "t": 4.48
+              }
+            ]
+          }
+        },
+        "samples": [
+          {
+            "alive_hosts": [
+              "spark-worker1",
+              "spark-worker3"
+            ],
+            "alive_ids": {
+              "spark-worker1": [
+                "worker-20261124043409-spark-worker1-38803"
+              ],
+              "spark-worker3": [
+                "worker-20261130124937-spark-worker3-33823"
+              ]
+            },
+            "alive_entries": 2,
+            "dead_hosts": [
+              "spark-worker2"
+            ],
+            "active_apps": [
+              {
+                "id": "app-20261130132104-0440",
+                "name": "bench_fault_worker_kill",
+                "state": "RUNNING"
+              }
+            ],
+            "t": 0.84
+          },
+          {
+            "alive_hosts": [
+              "spark-worker1",
+              "spark-worker3"
+            ],
+            "alive_ids": {
+              "spark-worker1": [
+                "worker-20261124043409-spark-worker1-38803"
+              ],
+              "spark-worker3": [
+                "worker-20261130124937-spark-worker3-33823"
+              ]
+            },
+            "alive_entries": 2,
+            "dead_hosts": [
+              "spark-worker2"
+            ],
+            "active_apps": [
+              {
+                "id": "app-20261130132104-0440",
+                "name": "bench_fault_worker_kill",
+                "state": "RUNNING"
+              }
+            ],
+            "t": 3.0
+          },
+          {
+            "alive_hosts": [
+              "spark-worker1",
+              "spark-worker3"
+            ],
+            "alive_ids": {
+              "spark-worker1": [
+                "worker-20261124043409-spark-worker1-38803"
+              ],
+              "spark-worker3": [
+                "worker-20261130124937-spark-worker3-33823"
+              ]
+            },
+            "alive_entries": 2,
+            "dead_hosts": [
+              "spark-worker2"
+            ],
+            "active_apps": [
+              {
+                "id": "app-20261130132104-0440",
+                "name": "bench_fault_worker_kill",
+                "state": "RUNNING"
+              }
+            ],
+            "t": 5.12
+          },
+          {
+            "alive_hosts": [
+              "spark-worker1",
+              "spark-worker3"
+            ],
+            "alive_ids": {
+              "spark-worker1": [
+                "worker-20261124043409-spark-worker1-38803"
+              ],
+              "spark-worker3": [
+                "worker-20261130124937-spark-worker3-33823"
+              ]
+            },
+            "alive_entries": 2,
+            "dead_hosts": [
+              "spark-worker2"
+            ],
+            "active_apps": [
+              {
+                "id": "app-20261130132104-0440",
+                "name": "bench_fault_worker_kill",
+                "state": "RUNNING"
+              }
+            ],
+            "t": 7.23
+          },
+          {
+            "alive_hosts": [
+              "spark-worker1",
+              "spark-worker3"
+            ],
+            "alive_ids": {
+              "spark-worker1": [
+                "worker-20261124043409-spark-worker1-38803"
+              ],
+              "spark-worker3": [
+                "worker-20261130124937-spark-worker3-33823"
+              ]
+            },
+            "alive_entries": 2,
+            "dead_hosts": [
+              "spark-worker2"
+            ],
+            "active_apps": [
+              {
+                "id": "app-20261130132104-0440",
+                "name": "bench_fault_worker_kill",
+                "state": "RUNNING"
+              }
+            ],
+            "t": 9.33
+          },
+          {
+            "alive_hosts": [
+              "spark-worker1",
+              "spark-worker3"
+            ],
+            "alive_ids": {
+              "spark-worker1": [
+                "worker-20261124043409-spark-worker1-38803"
+              ],
+              "spark-worker3": [
+                "worker-20261130124937-spark-worker3-33823"
+              ]
+            },
+            "alive_entries": 2,
+            "dead_hosts": [
+              "spark-worker2"
+            ],
+            "active_apps": [
+              {
+                "id": "app-20261130132104-0440",
+                "name": "bench_fault_worker_kill",
+                "state": "RUNNING"
+              }
+            ],
+            "t": 11.43
+          }
+        ],
+        "compare": {
+          "matches": true,
+          "diffs": [],
+          "input_changed": false
+        },
+        "worker_summary": {
+          "samples": 6,
+          "worker_lost_detect_seconds": 0.84,
+          "alive_workers_min": 2
+        },
+        "extra": {
+          "kill_after_seconds": [
+            5.8,
+            "s"
+          ],
+          "killed": [
+            1,
+            null
+          ],
+          "killed_during_main": [
+            1,
+            null
+          ],
+          "recovery_seconds": [
+            4.48,
+            "s"
+          ],
+          "alive_workers_min": [
+            2,
+            null
+          ],
+          "worker_lost_detect_seconds": [
+            0.84,
+            "s"
+          ]
+        }
+      },
+      "health_wait_seconds": 19.2
+    },
+    "cleanup": {
+      "enabled": true,
+      "hdfs": [
+        "/bench/fault_tolerance/fault_tolerance-20261130T131717Z"
+      ],
+      "topics": [],
+      "driver_tmp": [],
+      "errors": []
+    }
+  }
+}
