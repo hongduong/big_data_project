@@ -58,7 +58,7 @@ endif
         verify-replay etl-clean etl-clean-ref dq-intraday e2e-sample \
         ingest-macro ingest-foreign-flow ingest-profile \
         rss-once stream-news-once dq dq-tables counts curated market-sql ml \
-        bench-storage bench-scaleout bench-streaming bench-fault bench-fault-consumer
+        bench-storage bench-scaleout bench-streaming bench-fault bench-fault-consumer bench-summary
 
 help:
 	@echo "Targets:"
@@ -99,6 +99,7 @@ help:
 	@echo "  bench-storage | bench-scaleout | bench-streaming | bench-fault | bench-fault-consumer [BENCH_ARGS=]"
 	@echo "                     benchmark trial run -> benchmarks/results/ (see benchmarks/<suite>/README.md;"
 	@echo "                     bench-fault stops and restarts one DataNode and one Spark worker)"
+	@echo "  bench-summary [BENCH_ARGS=]  PNG charts (benchmarks, DQ, ML) -> benchmarks/results/"
 	@echo "  dq-intraday [DQ_ARGS=]   intraday_1m checks (day coverage, minute vs daily volume)"
 	@echo "  e2e-sample         whole sample pipeline in order; fails if any step fails"
 	@echo "  clean-all CONFIRM=yes   down + DELETE ALL VOLUMES (HDFS, Kafka, collector state)"
@@ -364,6 +365,13 @@ bench-fault:
 
 bench-fault-consumer:
 	@python3 benchmarks/fault_tolerance/consumer.py $(BENCH_ARGS)
+
+# Biểu đồ PNG tổng hợp (5 bộ benchmark + DQ + ML) vào benchmarks/results/. Chạy trong một container
+# một lần từ image dashboard (có matplotlib, đọc curated qua WebHDFS); ./benchmarks mount ghi được.
+bench-summary:
+	@$(COMPOSE) run --rm --no-deps -T -v "$(CURDIR)/benchmarks:/work/benchmarks" \
+	  dashboard python /work/benchmarks/summary/run.py --results-dir /work/benchmarks/results \
+	  $(BENCH_ARGS)
 
 counts:
 	@echo "== row counts per table"
