@@ -154,6 +154,7 @@ Nến 1 phút từ Kafka; cột thời gian đã đổi sang timestamp
 
 - Khoá chính: `symbol`, `bar_ts`, `source`
 - Đường dẫn HDFS: `/data/raw/intraday_prices`
+- Ghi bằng sink file của Spark Structured Streaming (`_spark_metadata`). Dữ liệu khôi phục từ bản sao lưu nằm ở `/data/raw/intraday_prices/_restored/<restore_id>`, đọc gộp với gốc bảng (quyết định 21)
 - Phân vùng: `trade_date`
 
 | Cột | Kiểu | Null | Mô tả |
@@ -182,6 +183,7 @@ Tin tức từ Kafka; source = feed
 
 - Khoá chính: `news_id`
 - Đường dẫn HDFS: `/data/raw/market_news`
+- Ghi bằng sink file của Spark Structured Streaming (`_spark_metadata`). Dữ liệu khôi phục từ bản sao lưu nằm ở `/data/raw/market_news/_restored/<restore_id>`, đọc gộp với gốc bảng (quyết định 21)
 - Phân vùng: `ingest_date`
 
 | Cột | Kiểu | Null | Mô tả |

@@ -2,7 +2,13 @@
 
 from stocklake.contracts import available_at, paths
 from stocklake.contracts.convert import to_arrow, to_markdown, to_spark
-from stocklake.contracts.paths import checkpoint_path, layer_root, table_path
+from stocklake.contracts.paths import (
+    RESTORED_DIR,
+    checkpoint_path,
+    layer_root,
+    restored_path,
+    table_path,
+)
 from stocklake.contracts.schemas import ALL_SCHEMAS, Column, TableSchema, get_schema
 from stocklake.contracts.topics import ALL_TOPICS, INTRADAY_PRICES, MARKET_NEWS, TopicSpec
 
@@ -11,6 +17,7 @@ __all__ = [
     "ALL_TOPICS",
     "INTRADAY_PRICES",
     "MARKET_NEWS",
+    "RESTORED_DIR",
     "Column",
     "TableSchema",
     "TopicSpec",
@@ -19,6 +26,7 @@ __all__ = [
     "get_schema",
     "layer_root",
     "paths",
+    "restored_path",
     "table_path",
     "to_arrow",
     "to_markdown",

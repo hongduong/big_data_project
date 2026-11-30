@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from stocklake.contracts.paths import table_path
+from stocklake.contracts.paths import RESTORED_DIR, STREAMING_SINK_TABLES, table_path
 from stocklake.contracts.schemas import ALL_SCHEMAS, TableSchema
 from stocklake.contracts.topics import ALL_TOPICS
 
@@ -62,6 +62,13 @@ def to_markdown(schemas: Iterable[TableSchema] = ALL_SCHEMAS) -> str:
             lines.append(f"- Khoá bản tin (key): `{topic.key_field}`")
         else:
             lines.append(f"- Đường dẫn HDFS: `{table_path(s.layer, s.name)}`")
+            if s.layer == "raw" and s.name in STREAMING_SINK_TABLES:
+                root = table_path(s.layer, s.name)
+                lines.append(
+                    "- Ghi bằng sink file của Spark Structured Streaming (`_spark_metadata`). "
+                    f"Dữ liệu khôi phục từ bản sao lưu nằm ở `{root}/{RESTORED_DIR}/<restore_id>`, "
+                    "đọc gộp với gốc bảng (quyết định 21)"
+                )
         if s.partition_by:
             parts = ", ".join(
                 f"`{p}`" + (" (suy ra)" if p in s.derived_partitions else "")

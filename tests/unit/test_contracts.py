@@ -191,3 +191,20 @@ def test_import_without_heavy_deps(module):
         "sys.exit(1 if bad else 0)"
     )
     assert subprocess.run([sys.executable, "-c", code]).returncode == 0
+
+
+def test_restored_path_and_streaming_tables():
+    from stocklake.contracts import RESTORED_DIR, restored_path
+    from stocklake.contracts.paths import STREAMING_SINK_TABLES
+
+    assert RESTORED_DIR == "_restored"
+    assert (
+        restored_path("/data/raw/intraday_prices/", "20261130")
+        == "/data/raw/intraday_prices/_restored/20261130"
+    )
+    for bad in ("", "a/b", "_x", ".x"):
+        with pytest.raises(ValueError):
+            restored_path("/data/raw/intraday_prices", bad)
+    assert set(STREAMING_SINK_TABLES) == {"intraday_prices", "market_news"}
+    names = {s.name for s in ALL_SCHEMAS if s.layer == "raw"}
+    assert set(STREAMING_SINK_TABLES) <= names
