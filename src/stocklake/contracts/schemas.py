@@ -139,7 +139,7 @@ RAW_DAILY_OHLCV = TableSchema(
     columns=(
         _c("symbol", "string", description="Mã chứng khoán (VNINDEX là chỉ số toàn thị trường)"),
         _c("trade_date", "date", description="Ngày giao dịch (giờ VN)"),
-        *_ohlc("giá điều chỉnh, đơn vị theo price_unit"),
+        *_ohlc("giá điều chỉnh, đơn vị theo price_unit; VNINDEX, VN30 tính bằng điểm"),
         _c("volume", "long", description="Khối lượng khớp trong ngày (cổ phiếu)"),
         _c("raw_close", "double", nullable=True, description="Null nếu nguồn không có"),
         _c("price_unit", "string", description="Đơn vị giá gốc của nguồn"),
@@ -288,12 +288,15 @@ CLEAN_DAILY_OHLCV = TableSchema(
     columns=(
         _c("symbol", "string", description="Mã chứng khoán (VNINDEX là chỉ số toàn thị trường)"),
         _c("trade_date", "date", description="Ngày giao dịch (giờ VN)"),
-        *_ohlc("giá điều chỉnh, đồng"),
+        *_ohlc("giá điều chỉnh; cổ phiếu tính bằng đồng, VNINDEX và VN30 bằng điểm"),
         _c(
             "raw_close",
             "double",
             nullable=True,
-            description="Giá đóng cửa chưa điều chỉnh (đồng); null nếu nguồn không có",
+            description=(
+                "Giá đóng cửa chưa điều chỉnh (cổ phiếu: đồng, chỉ số: điểm); "
+                "null nếu nguồn không có"
+            ),
         ),
         _c("volume", "long", description="Khối lượng khớp trong ngày (cổ phiếu)"),
         _c("source", "string", description="Nguồn được chọn"),
@@ -311,7 +314,10 @@ CLEAN_DAILY_OHLCV = TableSchema(
     primary_key=("symbol", "trade_date"),
     partition_by=("year",),
     derived_partitions=("year",),
-    description="Giá đồng, đã điều chỉnh; sắp xếp theo symbol",
+    description=(
+        "Giá đã điều chỉnh (cổ phiếu tính bằng đồng, VNINDEX và VN30 bằng điểm); "
+        "sắp xếp theo symbol"
+    ),
 )
 
 CLEAN_FOREIGN_FLOW = TableSchema(
