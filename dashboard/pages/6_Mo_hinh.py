@@ -155,20 +155,18 @@ elif guard is not None:
     g["scenario"] = pd.Categorical(g["scenario"], list(views.SCENARIO_ORDER), ordered=True)
     g = g.sort_values("scenario")
     g["scenario"] = g["scenario"].astype(str)
+    gcols = [
+        "scenario",
+        "rows_checked",
+        "violations",
+        "rows_using_unavailable",
+        "rows_using_unavailable_macro_vol",
+        "rows_using_unavailable_sp500",
+        "expected_violations",
+        "rule",
+    ]
     st.dataframe(
-        g[
-            [
-                "scenario",
-                "rows_checked",
-                "violations",
-                "rows_using_unavailable",
-                "rows_using_unavailable_macro_vol",
-                "rows_using_unavailable_sp500",
-                "expected_violations",
-                "rule",
-            ]
-        ]
-        .rename(
+        pd.DataFrame(views.display_rows(g.to_dict("records"), gcols), columns=gcols).rename(
             columns={
                 "scenario": "Kịch bản",
                 "rows_checked": "Dòng được kiểm",
@@ -179,8 +177,7 @@ elif guard is not None:
                 "expected_violations": "Cố ý rò rỉ thời điểm",
                 "rule": "Luật",
             }
-        )
-        .style.format(thousands=".", na_rep=""),
+        ),
         hide_index=True,
         width="stretch",
     )

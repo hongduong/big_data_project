@@ -212,6 +212,18 @@ def test_fmt_num(v):
     assert v.fmt_num(float("nan")) == "—"
 
 
+def test_display_cell_and_rows(v):
+    assert v.display_cell(None) == ""
+    assert v.display_cell(float("nan")) == ""
+    assert v.display_cell(942361.0) == "942.361"
+    assert v.display_cell(942361) == "942.361"
+    assert v.display_cell(23.256) == "23,26"
+    assert v.display_cell("có") == "có"
+    assert v.display_cell(True) is True
+    rows = v.display_rows([{"a": 1.5, "b": None}, {"a": 2}], ["a", "b"])
+    assert rows == [{"a": "1,50", "b": ""}, {"a": "2", "b": ""}]
+
+
 # ---------------------------------------------------------------- data.py (curated)
 
 

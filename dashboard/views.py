@@ -241,3 +241,23 @@ def fmt_num(v: Any, digits: int = 0) -> str:
         return "—"
     s = f"{float(v):,.{digits}f}"
     return s.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def display_cell(v: Any, digits: int = 2) -> Any:
+    """Ô bảng hiển thị: None/NaN/pd.NA -> '' (ô trống, thay cho chữ 'None' của st.dataframe);
+    số nguyên (kể cả float nguyên do cột lẫn null) -> nghìn cách dấu chấm; số thực -> `digits`
+    chữ số thập phân kiểu Việt Nam; giá trị khác (chuỗi, bool) giữ nguyên."""
+    if v is None or (isinstance(v, float) and v != v) or type(v).__name__ == "NAType":
+        return ""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return v
+    if isinstance(v, int) or float(v).is_integer():
+        return fmt_num(v, 0)
+    return fmt_num(v, digits)
+
+
+def display_rows(
+    rows: Iterable[dict[str, Any]], columns: Sequence[str], digits: int = 2
+) -> list[dict[str, Any]]:
+    """Các dòng chỉ gồm `columns` (thiếu -> ô trống), mọi ô qua `display_cell`."""
+    return [{c: display_cell(r.get(c), digits) for c in columns} for r in rows]

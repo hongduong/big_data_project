@@ -7,6 +7,7 @@ import bench
 import pandas as pd
 import streamlit as st
 import ui
+import views
 
 st.set_page_config(page_title="Benchmark", layout="wide")
 st.title("Benchmark")
@@ -313,16 +314,9 @@ def show_fault():
     rows = bench.fault_table(flat)
     st.subheader("Bảng kịch bản")
     cols = ["scenario", "phase", *bench.present_columns(rows, bench.FAULT_COLUMNS)]
-    t = pd.DataFrame(rows)
-    for c in cols:
-        if c not in t:
-            t[c] = None
-    # Ô không áp dụng (None/NaN) hiện trống thay cho chữ "None".
-    st.dataframe(
-        t[cols].rename(columns=FAULT_LABELS).style.format(precision=2, na_rep=""),
-        hide_index=True,
-        width="stretch",
-    )
+    # Ô không áp dụng hiện trống thay cho chữ "None" (st.dataframe bỏ qua na_rep của Styler).
+    t = pd.DataFrame(views.display_rows(rows, cols), columns=cols)
+    st.dataframe(t.rename(columns=FAULT_LABELS), hide_index=True, width="stretch")
     st.caption(
         "Ô trống = số đo không áp dụng cho kịch bản đó. Khớp kết quả: số dòng, tổng n_bars, tổng "
         "volume, checksum giống baseline. Bản ghi mất/trùng: đếm trên đầu ra streaming sau khi "
