@@ -22,11 +22,6 @@ SCENARIO_DOC = {
     "leak_same_day_macro": "rò rỉ 2: macro_vol_20d và sp500_ret_1d lấy cả phiên Mỹ cùng ngày",
     "leak_global_scaling": "rò rỉ 3: trung vị và scaler fit trên train+validation+test",
 }
-CONCLUSION = (
-    "Kịch bản rò rỉ 2 (vĩ mô cùng ngày) chỉ nhỉnh hơn bản sạch trên validation, không vượt bản "
-    "sạch trên test; bộ kiểm tự động bắt được 942.361 dòng dùng quan sát chưa có ở kịch bản này, "
-    "0 ở ba kịch bản còn lại."
-)
 
 df = ui.safe_load(data.load_ml_results, what="curated/ml_results")
 if df is None:
@@ -147,12 +142,62 @@ else:
     )
     st.caption("Dương = kịch bản rò rỉ có chỉ số cao hơn bản sạch cùng mô hình, cùng tập.")
 
-# ---------------------------------------------------------------- kết luận
-st.subheader("Kết luận đã chốt")
-st.markdown(f"> {CONCLUSION}")
-st.caption(
-    "Nguồn: Planning, quyết định 18 (chép nguyên văn). Số dòng bộ kiểm chặn rò rỉ bắt được "
-    "(`guard` trong JSON của job train) KHÔNG được lưu trong curated/ml_results nên dashboard "
-    "không tự tính lại được; câu trên ứng với lần chạy được chốt, có thể không khớp lần chạy "
-    "đang xem."
-)
+# ---------------------------------------------------------------- bộ kiểm rò rỉ
+st.subheader("Bộ kiểm rò rỉ theo thời điểm")
+guard = ui.safe_load(data.load_ml_guard, run_id, what="curated/ml_leakage_guard")
+if guard is not None and guard.empty:
+    st.info(
+        "Lần chạy này chưa có dòng trong curated/ml_leakage_guard (bảng có từ sau quyết định 20; "
+        "run cũ hơn không lưu số dòng bộ kiểm). Chọn lần chạy mới nhất hoặc chạy lại `make ml`."
+    )
+elif guard is not None:
+    g = guard.copy()
+    g["scenario"] = pd.Categorical(g["scenario"], list(views.SCENARIO_ORDER), ordered=True)
+    g = g.sort_values("scenario")
+    g["scenario"] = g["scenario"].astype(str)
+    st.dataframe(
+        g[
+            [
+                "scenario",
+                "rows_checked",
+                "violations",
+                "rows_using_unavailable",
+                "rows_using_unavailable_macro_vol",
+                "rows_using_unavailable_sp500",
+                "expected_violations",
+                "rule",
+            ]
+        ]
+        .rename(
+            columns={
+                "scenario": "Kịch bản",
+                "rows_checked": "Dòng được kiểm",
+                "violations": "Dòng vi phạm",
+                "rows_using_unavailable": "Dùng quan sát chưa có",
+                "rows_using_unavailable_macro_vol": "… macro_vol_20d",
+                "rows_using_unavailable_sp500": "… sp500_ret_1d",
+                "expected_violations": "Cố ý rò rỉ thời điểm",
+                "rule": "Luật",
+            }
+        )
+        .style.format(thousands=".", na_rep=""),
+        hide_index=True,
+        width="stretch",
+    )
+    caught = {r["scenario"]: int(r["violations"]) for r in g.to_dict("records")}
+    sd = caught.get("leak_same_day_macro")
+    others = [v for k, v in caught.items() if k != "leak_same_day_macro"]
+    if sd is not None:
+        st.markdown(
+            f"Bộ kiểm bắt được **{sd:,}** dòng vi phạm ở kịch bản vĩ mô cùng ngày".replace(",", ".")
+            + (
+                f"; tổng ở {len(others)} kịch bản còn lại: **{sum(others):,}**".replace(",", ".")
+                if others
+                else ""
+            )
+            + "."
+        )
+    st.caption(
+        "Nguồn: curated/ml_leakage_guard, cùng run_id với bảng chỉ số ở trên. Luật: feature "
+        "phải có (available_at) trước thời điểm dự đoán t 15:30 giờ VN."
+    )

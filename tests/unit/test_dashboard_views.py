@@ -245,3 +245,5 @@ def test_curated_tables_match_contract(d):
     ]
     assert d.ML_COLUMNS == [c.name for c in contracts.get_schema("curated", "ml_results").columns]
     assert d.DQ_COLUMNS == [c.name for c in contracts.get_schema("curated", "dq_report").columns]
+    guard = contracts.get_schema("curated", "ml_leakage_guard")
+    assert d.ML_GUARD_COLUMNS == [c.name for c in guard.columns]

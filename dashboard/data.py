@@ -361,6 +361,7 @@ def table_status(kind: str) -> dict[str, Any]:
 MARKET_PATH = table_path("curated", "market_daily")
 FEATURES_PATH = table_path("curated", "symbol_daily_features")
 ML_RESULTS_PATH = table_path("curated", "ml_results")
+ML_GUARD_PATH = table_path("curated", "ml_leakage_guard")
 DQ_REPORT_PATH = table_path("curated", "dq_report")
 PROFILE_PATH = table_path("clean", "company_profile")
 MARKET_COLUMNS = [
@@ -384,6 +385,18 @@ ML_COLUMNS = [
     "train_end",
     "test_start",
     "test_end",
+]
+ML_GUARD_COLUMNS = [
+    "run_id",
+    "scenario",
+    "rule",
+    "rows_checked",
+    "violations",
+    "rows_using_unavailable",
+    "rows_using_unavailable_macro_vol",
+    "rows_using_unavailable_sp500",
+    "expected_violations",
+    "run_ts",
 ]
 DQ_COLUMNS = [
     "run_id",
@@ -497,6 +510,17 @@ def load_ml_results():
     if table is None:
         return _empty(ML_COLUMNS)
     return _df_dates(table.to_pandas(), ["train_start", "train_end", "test_start", "test_end"])
+
+
+@_cache
+def load_ml_guard(run_id: str | None = None):
+    """curated/ml_leakage_guard (một dòng mỗi kịch bản mỗi run); `run_id` lọc khi đọc.
+    Run ML cũ hơn bảng này không có dòng nào."""
+    filters = [("run_id", "==", run_id)] if run_id else None
+    table = _read(ML_GUARD_PATH, ML_GUARD_COLUMNS, filters)
+    if table is None:
+        return _empty(ML_GUARD_COLUMNS)
+    return _df_dates(table.to_pandas(), ["run_ts"])
 
 
 @_cache
