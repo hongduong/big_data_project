@@ -840,14 +840,35 @@ Nhánh `main` giữ nguyên, không nhận file nào từ bước này.
     - Job chậm thêm ~60 giây khi tắt DataNode (chỉ đọc log và cấu hình đã có, không dừng thêm container): executor đang mở kết nối ĐỌC tới datanode2 vừa dừng; kết nối mới tới container đã dừng không bị từ chối mà treo cho tới khi hết `dfs.client.socket-timeout` = 60.000 ms (không đặt trong `conf/`, dùng mặc định Hadoop), rồi client mới chuyển sang bản sao ở datanode1/3. Log executor có 4 lần `ConnectTimeoutException: 60000 millis ... datanode2`, cùng kết thúc lúc 09:41:42 UTC (dừng lúc 09:40:41); chúng chạy song song nên chỉ tính một lần vào thời gian job (70,3 − 10,6 = 59,7 giây). Không task nào lỗi vì client HDFS tự chuyển bản sao. Phía ghi không bị ảnh hưởng: tới lúc ghi, NameNode đã loại datanode2 (09:41:30) và cấp block cho datanode1/3. Heartbeat đã chỉnh chỉ quyết định lúc NameNode báo chết, không rút ngắn được thời gian chờ của client đang đọc.
       - Đề xuất, CHƯA sửa: nếu muốn minh hoạ tinh chỉnh thì đặt `spark.hadoop.dfs.client.socket-timeout=10000` (dự kiến còn chờ ~10 giây, chưa đo) và chạy thêm một lượt, báo cáo hai số đo song song. Đánh đổi: đây cũng là timeout đọc/ghi socket thường ngày, đặt thấp trên một máy đang bận (Kafka, Spark, GC) dễ gây lỗi giả và thử lại; không nên dưới 10 giây. Khuyến nghị giữ cấu hình hiện tại và ghi vào báo cáo như một phát hiện: chịu lỗi ở đây nghĩa là kết quả đúng, không phải không chậm.
 
+20. **Bộ kiểm rò rỉ lưu thành bảng, đo chính thức 5 bộ benchmark, kiểm tra tái lập (30/11/2026).**
+    - Bảng curated mới `ml_leakage_guard`, khoá (`run_id`, `scenario`): `make ml` ghi số dòng bộ kiểm rò rỉ của từng kịch bản. Trang Mô hình đọc bảng này thay câu chép từ Planning. Chạy lại `make ml` (không đổi siêu tham số, feature, cách chia tập): chỉ số trùng lượt trước; kịch bản vĩ mô cùng ngày 942.361 / 943.334 dòng vi phạm, ba kịch bản còn lại 0.
+    - Dashboard hiện ô trống thay "None" (bảng chịu lỗi, bảng bộ kiểm). Từ điển dữ liệu đủ mô tả mọi cột của 3 lớp, có đường dẫn HDFS, phân vùng, topic. Cột giá nến ngày ghi rõ VNINDEX, VN30 tính bằng điểm.
+    - `make bench-summary` sinh 9 biểu đồ PNG (5 bộ benchmark, DQ, ML) trong container dashboard (thêm matplotlib 3.10.9 vào nhóm `dashboard`).
+    - Đo chính thức 5 bộ (`--official --cleanup`, lần lượt, `make health` OK sau mỗi bộ). Số và danh sách biểu đồ ở `docs/ket_qua_bao_cao.md`. Tóm tắt: phân vùng `year` đọc nhanh hơn `year/symbol` ở mọi truy vấn (một mã một năm 7,7 so với 14,8 giây khi nguội); scale-out ×3 dữ liệu tăng tốc 1,54 và 1,98 lần với 2 và 3 worker; streaming p95 10,2–12,6 giây ở 500–10.000 msg/giây (đạt 9.933 ở mức 10.000); tắt DataNode: kết quả đúng, chậm thêm 61,5 giây (timeout đọc 60 giây, quyết định 19, cấu hình giữ nguyên); tắt worker: chậm thêm 1,8 giây; kill consumer: 0 mất, 0 trùng.
+    - Kiểm tra tái lập (theo duyệt): sao lưu `/data/raw` (10.299 file, 712.005.818 byte, danh sách đường dẫn và kích thước khớp HDFS) và collector state ra đĩa host `~/backups/stocklake-20261130/` (giữ lại); `make clean-all CONFIRM=yes`, `make up`, `make e2e-sample` trên PC sạch; xoá `/data`, `/checkpoints` của e2e; khôi phục raw (danh sách khớp từng file) và state (md5 khớp), không gọi nguồn; dựng lại clean, curated, `make dq`, `make ml`. Từ lúc e2e xong tới khi đếm xong khoảng 12 phút.
+      - Lần đầu `make e2e-sample` trên PC sạch lỗi ở bước replay: volume Kafka mới không có topic, broker không tự tạo. Sửa: `e2e-sample` gọi `make topics` trước. Lần chạy lại qua (279 giây, 0 lỗi 429/403).
+      - Số dòng: 7 bảng raw và 6 bảng clean nguồn khớp đúng từng dòng (vd `intraday_1m` 26.921.142, `daily_ohlcv` 1.053.391). Lệch 5 bảng, đều do trạng thái trước khi xoá chứ không do mất dữ liệu:
+        - `trading_calendar` 4.345 → 4.348 (+28, 29, 30/11) và `market_daily` 2.971 → 2.972 (+30/11), `symbol_daily_features` 945.394 → 945.404 (+10 dòng ngày 30/11 của 10 mã mẫu). Trước khi xoá, `make etl-clean-ref` và `make curated` chạy lần cuối ngày 29/11, trước khi các lượt `e2e-sample` ngày 30/11 thêm nến 30/11 vào clean; lượt dựng lại dùng clean hiện tại. Bộ kiểm rò rỉ theo đó cũng +10 dòng (943.344 kiểm, 942.371 vi phạm ở kịch bản vĩ mô cùng ngày).
+        - `dq_report` 630 → 117 và `ml_results` 72 → 24: hai bảng ghi nối thêm mỗi lượt; trước khi xoá có 17 lượt DQ và 3 lượt ML, sau chỉ còn 1 lượt mỗi loại. Mọi kiểm tra có ngưỡng đều đạt; 2 dòng không đạt là kiểm tham khảo `__all_data` với cùng giá trị như trước (0,965 và 47). 24 chỉ số ML trùng lượt trước tới 3 chữ số thập phân (vd sạch, test: 0,572 / 0,456 / 0,541).
+      - `/bench` không còn sau `clean-all` (đã duyệt xoá 3 thư mục rỗng).
+      - `make e2e-sample` chạy SAU khi khôi phục thì lỗi ở `verify-replay` (raw 0 / 11.276 bản tin): xem việc còn mở.
+
+### Việc còn mở và rủi ro (30/11/2026)
+
+- **CHẶN, cần quyết định:** sau khi khôi phục raw từ bản sao lưu lên cụm mới, streaming vào `raw/intraday_prices` (và `raw/market_news`, cùng cơ chế) không ghi được dòng nào. `_spark_metadata` khôi phục có batch tới 85; checkpoint mới bắt đầu từ batch 0, và sink file của Spark bỏ qua batch có số ≤ batch cuối đã ghi. Lượt `stream-intraday-once` ngày 30/11 16:41 UTC đọc 22.552 offset (batch 0) nhưng ghi 0 dòng; checkpoint đã ghi nhận các offset này. Sao lưu thêm `/checkpoints` không đủ vì offset trong đó không khớp Kafka đã xoá. Hướng xử lý cần chọn: (1) quy trình khôi phục chuyển dữ liệu streaming cũ sang đường dẫn lưu trữ riêng và để sink bắt đầu sạch (đổi contract và cách đọc của ETL); (2) job streaming phát hiện checkpoint mới + metadata sink đã có batch thì dừng với lỗi rõ ràng; (3) chấp nhận và ghi vào báo cáo rằng tái lập chỉ áp dụng cho phần batch. Cụm hiện ở đúng trạng thái này: dữ liệu batch và số dòng đúng, streaming vào raw chưa dùng được.
+- `/data` sau khôi phục có chủ sở hữu `hadoop` (lệnh `chown` không chạy vì không phải superuser); HDFS tắt kiểm quyền nên không ảnh hưởng.
+- Từ điển dữ liệu: đơn vị của cột giá trị vĩ mô (`macro_daily.value`) theo từng chuỗi, chưa ghi chi tiết; `room_left` không có đơn vị ở nguồn.
+- Test biểu đồ của `benchmarks/summary` bỏ qua trong `make test` trên PC (image Spark không có matplotlib, pandas); chỉ chạy được ở máy có nhóm phụ thuộc `dashboard`.
+- Job chậm ~60 giây khi tắt DataNode: giữ `dfs.client.socket-timeout` mặc định (quyết định 19, 20), báo cáo ghi như một phát hiện.
+
 ### Việc còn mở và rủi ro (29/11/2026)
 
 - ĐÃ CHỐT (quyết định 18): ECO và HNA giữ `listed_date` của hồ sơ (lệch ngày suy ra từ nến phút 37 và 16 ngày); 25 mã dưới 250 phiên giữ trong curated và trong tập train/test.
 - Bài kiểm rò rỉ: sau khi thêm `sp500_ret_1d`, kịch bản vĩ mô cùng ngày chỉ nhỉnh hơn trên validation, không vượt bản sạch trên test.
 - ĐÃ XỬ LÝ (quyết định 19): dữ liệu chạy thử benchmark đã xoá; script có `--cleanup` (mặc định tắt).
-- Scale-out đo chính thức với nhân bản ×3 (quyết định 19), chưa đo.
+- ĐÃ XỬ LÝ (quyết định 20): scale-out đo chính thức với nhân bản ×3.
 - Job chậm ~60 giây khi tắt DataNode do `dfs.client.socket-timeout` mặc định (quyết định 19); cấu hình chưa đổi.
-- `ml_results` không lưu số dòng bộ kiểm rò rỉ; trang Mô hình hiện câu chép từ Planning.
+- ĐÃ XỬ LÝ (quyết định 20): số dòng bộ kiểm rò rỉ lưu ở `curated/ml_leakage_guard`, trang Mô hình đọc từ đó.
 
 - ĐÃ XỬ LÝ (quyết định 16): lớp clean nến ngày loại dòng giá không dương và `high < low`, gắn cờ dòng sai quan hệ OHLC.
 - ĐÃ XỬ LÝ (quyết định 17): curated chỉ dùng dữ liệu của mã từ ngày niêm yết HOSE; lợi suất ngày lệch quá 10% còn 14 dòng.

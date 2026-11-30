@@ -55,10 +55,10 @@ Nến ngày theo đơn vị gốc của nguồn
 |---|---|---|---|
 | `symbol` | string | không | Mã chứng khoán (VNINDEX là chỉ số toàn thị trường) |
 | `trade_date` | date | không | Ngày giao dịch (giờ VN) |
-| `open` | double | không | Giá mở cửa (giá điều chỉnh, đơn vị theo price_unit) |
-| `high` | double | không | Giá cao nhất (giá điều chỉnh, đơn vị theo price_unit) |
-| `low` | double | không | Giá thấp nhất (giá điều chỉnh, đơn vị theo price_unit) |
-| `close` | double | không | Giá đóng cửa (giá điều chỉnh, đơn vị theo price_unit) |
+| `open` | double | không | Giá mở cửa (giá điều chỉnh, đơn vị theo price_unit; VNINDEX, VN30 tính bằng điểm) |
+| `high` | double | không | Giá cao nhất (giá điều chỉnh, đơn vị theo price_unit; VNINDEX, VN30 tính bằng điểm) |
+| `low` | double | không | Giá thấp nhất (giá điều chỉnh, đơn vị theo price_unit; VNINDEX, VN30 tính bằng điểm) |
+| `close` | double | không | Giá đóng cửa (giá điều chỉnh, đơn vị theo price_unit; VNINDEX, VN30 tính bằng điểm) |
 | `volume` | long | không | Khối lượng khớp trong ngày (cổ phiếu) |
 | `raw_close` | double | có | Null nếu nguồn không có |
 | `price_unit` | string | không | Đơn vị giá gốc của nguồn |
@@ -204,7 +204,7 @@ Tin tức từ Kafka; source = feed
 
 ## clean.daily_ohlcv
 
-Giá đồng, đã điều chỉnh; sắp xếp theo symbol
+Giá đã điều chỉnh (cổ phiếu tính bằng đồng, VNINDEX và VN30 bằng điểm); sắp xếp theo symbol
 
 - Khoá chính: `symbol`, `trade_date`
 - Đường dẫn HDFS: `/data/clean/daily_ohlcv`
@@ -214,11 +214,11 @@ Giá đồng, đã điều chỉnh; sắp xếp theo symbol
 |---|---|---|---|
 | `symbol` | string | không | Mã chứng khoán (VNINDEX là chỉ số toàn thị trường) |
 | `trade_date` | date | không | Ngày giao dịch (giờ VN) |
-| `open` | double | không | Giá mở cửa (giá điều chỉnh, đồng) |
-| `high` | double | không | Giá cao nhất (giá điều chỉnh, đồng) |
-| `low` | double | không | Giá thấp nhất (giá điều chỉnh, đồng) |
-| `close` | double | không | Giá đóng cửa (giá điều chỉnh, đồng) |
-| `raw_close` | double | có | Giá đóng cửa chưa điều chỉnh (đồng); null nếu nguồn không có |
+| `open` | double | không | Giá mở cửa (giá điều chỉnh; cổ phiếu tính bằng đồng, VNINDEX và VN30 bằng điểm) |
+| `high` | double | không | Giá cao nhất (giá điều chỉnh; cổ phiếu tính bằng đồng, VNINDEX và VN30 bằng điểm) |
+| `low` | double | không | Giá thấp nhất (giá điều chỉnh; cổ phiếu tính bằng đồng, VNINDEX và VN30 bằng điểm) |
+| `close` | double | không | Giá đóng cửa (giá điều chỉnh; cổ phiếu tính bằng đồng, VNINDEX và VN30 bằng điểm) |
+| `raw_close` | double | có | Giá đóng cửa chưa điều chỉnh (cổ phiếu: đồng, chỉ số: điểm); null nếu nguồn không có |
 | `volume` | long | không | Khối lượng khớp trong ngày (cổ phiếu) |
 | `source` | string | không | Nguồn được chọn |
 | `available_at` | timestamp | không | Lúc dữ liệu được coi là đã biết (UTC; ngày D 15:30 giờ VN) |
