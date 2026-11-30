@@ -149,3 +149,25 @@ def test_ml_package_imports_without_heavy_deps():
     )
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_guard_rows_match_contract():
+    schema = get_schema("curated", "ml_leakage_guard")
+    ts = dt.datetime(2026, 11, 30, tzinfo=dt.timezone.utc)
+    cur = {"rule": "r1", "rows_checked": 100, "violations": 0, "expected_violations": False}
+    sd = {
+        "rule": "r2",
+        "rows_checked": 100,
+        "violations": 90,
+        "rows_using_unavailable_macro": 90,
+        "rows_using_unavailable_macro_vol": 80,
+        "rows_using_unavailable_sp500": 70,
+        "expected_violations": True,
+    }
+    res = {"clean": {"guard": cur}, "leak_same_day_macro": {"guard": sd}, "leak_random_split": {}}
+    rows = spec.guard_rows("run-1", res, ts)
+    assert [r[1] for r in rows] == ["clean", "leak_same_day_macro"]
+    assert all(len(r) == len(schema.column_names) for r in rows)
+    assert rows[0] == ("run-1", "clean", "r1", 100, 0, None, None, None, False, ts)
+    assert rows[1] == ("run-1", "leak_same_day_macro", "r2", 100, 90, 90, 80, 70, True, ts)
+    assert tuple(schema.primary_key) == ("run_id", "scenario")

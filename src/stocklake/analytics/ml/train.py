@@ -64,6 +64,7 @@ from stocklake.analytics.ml.spec import (
     VALIDATION_END,
     VALIDATION_START,
     confusion_metrics,
+    guard_rows,
     majority_class,
     ml_result_rows,
     parse_scenarios,
@@ -81,6 +82,7 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 ML_RESULTS = get_schema("curated", "ml_results")
+ML_GUARD = get_schema("curated", "ml_leakage_guard")
 MACRO_AVAIL_SAME_DAY = "macro_avail_same_day"
 SP500_AVAIL_SAME_DAY = "sp500_avail_same_day"
 RANDOM_BUCKETS = 1_000_000
@@ -557,6 +559,13 @@ def _base_result(scenarios: Sequence[str], run_id: str, run_ts: datetime, seed: 
             "written": False,
             "path": None,
         },
+        "ml_leakage_guard": {
+            "table": "curated.ml_leakage_guard",
+            "mode": "append",
+            "rows": 0,
+            "written": False,
+            "path": None,
+        },
         "timings_s": {},
     }
 
@@ -650,6 +659,14 @@ def run_train_model(
             out.coalesce(1).write.mode("append").parquet(path)
             result["ml_results"]["written"] = True
             result["ml_results"]["path"] = path
+        grows = guard_rows(run_id, result["results"], run_ts)
+        result["ml_leakage_guard"]["rows"] = len(grows)
+        if write and grows:
+            gpath = table_path("curated", ML_GUARD.name, base)
+            gout = spark.createDataFrame(grows, to_spark(ML_GUARD))
+            gout.coalesce(1).write.mode("append").parquet(gpath)
+            result["ml_leakage_guard"]["written"] = True
+            result["ml_leakage_guard"]["path"] = gpath
         t_end = time.monotonic()
         result["timings_s"] = {
             "load_and_persist": round(t_load - t0, 3),

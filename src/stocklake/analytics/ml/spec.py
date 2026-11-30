@@ -215,3 +215,32 @@ def ml_result_rows(run_id: str, scenario_results: dict[str, dict[str, Any]]) -> 
                     )
                 )
     return rows
+
+
+def guard_rows(
+    run_id: str, scenario_results: dict[str, dict[str, Any]], run_ts: Any
+) -> list[tuple]:
+    """Dòng curated/ml_leakage_guard (đúng thứ tự cột contract): một dòng mỗi kịch bản đã chạy,
+    lấy từ `guard` của kết quả kịch bản. Ba cột rows_using_unavailable* chỉ có ở kịch bản dùng
+    luật cùng ngày (leak_same_day_macro), các kịch bản khác để null."""
+    rows: list[tuple] = []
+    for scenario in SCENARIOS:
+        res = scenario_results.get(scenario)
+        if not res or not res.get("guard"):
+            continue
+        g = res["guard"]
+        rows.append(
+            (
+                run_id,
+                scenario,
+                g["rule"],
+                int(g["rows_checked"]),
+                int(g["violations"]),
+                g.get("rows_using_unavailable_macro"),
+                g.get("rows_using_unavailable_macro_vol"),
+                g.get("rows_using_unavailable_sp500"),
+                bool(g.get("expected_violations", False)),
+                run_ts,
+            )
+        )
+    return rows
