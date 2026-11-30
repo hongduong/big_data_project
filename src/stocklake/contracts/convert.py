@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from stocklake.contracts.paths import table_path
 from stocklake.contracts.schemas import ALL_SCHEMAS, TableSchema
+from stocklake.contracts.topics import ALL_TOPICS
 
 
 def to_spark(schema: TableSchema):
@@ -54,12 +56,20 @@ def to_markdown(schemas: Iterable[TableSchema] = ALL_SCHEMAS) -> str:
         if s.description:
             lines += [s.description, ""]
         lines.append(f"- Khoá chính: {', '.join(f'`{k}`' for k in s.primary_key)}")
+        if s.layer == "topic":
+            topic = next(t for t in ALL_TOPICS if t.schema is s)
+            lines.append(f"- Kafka: topic `{topic.name}`, {topic.partitions} partition")
+            lines.append(f"- Khoá bản tin (key): `{topic.key_field}`")
+        else:
+            lines.append(f"- Đường dẫn HDFS: `{table_path(s.layer, s.name)}`")
         if s.partition_by:
             parts = ", ".join(
                 f"`{p}`" + (" (suy ra)" if p in s.derived_partitions else "")
                 for p in s.partition_by
             )
             lines.append(f"- Phân vùng: {parts}")
+        elif s.layer != "topic":
+            lines.append("- Phân vùng: không")
         lines += [
             "",
             "| Cột | Kiểu | Null | Mô tả |",

@@ -173,6 +173,14 @@ def test_to_markdown():
     md = to_markdown()
     assert "## raw.daily_ohlcv" in md and "`feature_available_at`" in md
     assert len(md) > 1000
+    # Mỗi bảng có đường dẫn HDFS, khoá chính, phân vùng; mỗi topic có partition và key.
+    assert "- Đường dẫn HDFS: `/data/raw/daily_ohlcv`" in md
+    assert "- Phân vùng: `source`, `year` (suy ra)" in md
+    assert "- Phân vùng: không" in md
+    assert "- Kafka: topic `intraday_prices`, 6 partition" in md
+    assert "- Khoá bản tin (key): `news_id`" in md
+    # Không còn ô mô tả trống.
+    assert "|  |" not in md
 
 
 @pytest.mark.parametrize("module", ["stocklake.contracts", "stocklake.common"])
