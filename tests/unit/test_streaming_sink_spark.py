@@ -245,10 +245,13 @@ def test_restore_into_restored_dir_keeps_old_rows_and_sink_continues(spark, tmp_
         check_sink_checkpoint(spark, _uri(wrong), _uri(tmp_path / "chk_fresh"))
 
     # Khôi phục đúng: đầu ra sink cũ vào <bảng>/_restored/<id>, checkpoint mới.
+    # Chuyển hẳn (không chép): nhật ký sink cũ còn trỏ tới `out`, nên phải đọc được khi `out`
+    # không còn (lỗi e2e ngày 01/12/2026 khi chỉ chép).
     table = tmp_path / "table"
     archive = restored_path(str(table), "20261130")
     (table / "_restored").mkdir(parents=True)
-    shutil.copytree(out, archive)
+    shutil.move(str(out), archive)
+    assert not out.exists()
     src2 = tmp_path / "src2"
     new = [{"symbol": "AAA", "n": 9, "trade_date": "2026-12-01"}]
     _json_rows(src2, "c.json", new)
@@ -268,4 +271,8 @@ def test_read_stream_table_only_restored_or_missing(spark, tmp_path):
     src = tmp_path / "src"
     _json_rows(src, "a.json", [{"symbol": "B", "n": 1, "trade_date": "2026-11-27"}])
     _run_file_stream(spark, src, table / "_restored" / "r1", tmp_path / "chk")
+    assert read_stream_table(spark, _uri(table)).count() == 1
+    # File rác không có trong nhật ký (batch hỏng) không được đọc.
+    stray = table / "_restored" / "r1" / "trade_date=2026-11-27" / "part-stray.parquet"
+    spark.createDataFrame([("X", 7)], "symbol STRING, n LONG").write.parquet(_uri(stray))
     assert read_stream_table(spark, _uri(table)).count() == 1

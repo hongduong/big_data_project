@@ -552,3 +552,45 @@ def test_list_input_dirs_merges_restored_stream_dirs():
         DirInfo("trade_date=2026-11-30", 250),
         DirInfo("trade_date=2026-12-01", 300),
     ]
+
+
+def _log(*entries):
+    lines = ["v1"]
+    for path, action in entries:
+        lines.append(json.dumps({"path": path, "isDir": False, "action": action}))
+    return "\n".join(lines)
+
+
+def test_sink_log_relpaths_uses_latest_compact_and_later_batches():
+    from stocklake.etl.raw_to_clean._common import sink_log_relpaths
+
+    old = "hdfs://namenode:8020/data/raw/intraday_prices"
+    files = [
+        ("0", _log((f"{old}/trade_date=2026-10-27/a.parquet", "add"))),
+        ("8", _log((f"{old}/trade_date=2026-10-28/stale.parquet", "add"))),  # trước compact
+        (
+            "9.compact",
+            _log(
+                (f"{old}/trade_date=2026-10-27/a.parquet", "add"),
+                (f"{old}/trade_date=2026-10-28/b.parquet", "add"),
+            ),
+        ),
+        ("9", _log((f"{old}/trade_date=2026-10-28/b.parquet", "add"))),  # nằm trong compact
+        ("10", "v1\n"),
+        (
+            "11",
+            _log(
+                (f"{old}/trade_date=2026-10-29/c.parquet", "add"),
+                (f"{old}/trade_date=2026-10-27/a.parquet", "delete"),
+            ),
+        ),
+        (".11.crc", "rác"),
+        ("12.tmp", "rác"),
+    ]
+    assert sink_log_relpaths(files) == [
+        "trade_date=2026-10-28/b.parquet",
+        "trade_date=2026-10-29/c.parquet",
+    ]
+    assert sink_log_relpaths([]) == []
+    flat = [("0", _log(("file:/x/out/part-0.parquet", "add")))]
+    assert sink_log_relpaths(flat) == ["part-0.parquet"]

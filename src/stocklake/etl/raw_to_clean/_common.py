@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -65,29 +67,94 @@ def path_exists(spark: SparkSession, path: str) -> bool:
     return bool(p.getFileSystem(spark._jsc.hadoopConfiguration()).exists(p))
 
 
+_SINK_LOG_RE = re.compile(r"^(\d+)(\.compact)?$")
+
+
+def _relative_data_path(path: str) -> str:
+    """Phần sau gốc bảng của một file sink: các thư mục phân vùng `k=v` và tên file."""
+    parts = path.rstrip("/").split("/")
+    i = len(parts) - 1
+    while i > 0 and "=" in parts[i - 1]:
+        i -= 1
+    return "/".join(parts[i:])
+
+
+def sink_log_relpaths(log_files: list[tuple[str, str]]) -> list[str]:
+    """Đường dẫn tương đối (vd `trade_date=2026-11-27/part-0.parquet`) theo nhật ký sink.
+
+    `log_files`: (tên file trong `_spark_metadata`, nội dung). Dùng file `.compact` mới nhất
+    (chứa mọi mục tới batch đó) và các batch sau nó; áp `add`/`delete` theo thứ tự. Bỏ file
+    `.tmp`, `.crc`. Nhật ký lưu đường dẫn tuyệt đối lúc ghi, nên thư mục đã chuyển chỗ
+    (`_restored/<id>`, quyết định 21) phải ghép phần tương đối vào chỗ mới.
+    """
+    batches = []
+    for name, text in log_files:
+        m = _SINK_LOG_RE.match(name)
+        if m:
+            batches.append((int(m.group(1)), bool(m.group(2)), text))
+    compacts = [b for b, is_compact, _ in batches if is_compact]
+    start = max(compacts) if compacts else -1
+    live: dict[str, bool] = {}
+    for batch, is_compact, text in sorted(batches, key=lambda x: (x[0], not x[1])):
+        if batch < start or (batch == start and not is_compact):
+            continue
+        for line in text.splitlines()[1:]:  # dòng đầu là phiên bản ("v1")
+            if not line.strip():
+                continue
+            entry = json.loads(line)
+            if entry.get("isDir"):
+                continue
+            rel = _relative_data_path(entry["path"])
+            if entry.get("action") == "delete":
+                live.pop(rel, None)
+            else:
+                live[rel] = True
+    return sorted(live)
+
+
+def _read_moved_sink_dir(spark: SparkSession, d: str, reader: Any) -> DataFrame | None:
+    """Đọc thư mục sink đã chuyển chỗ theo nhật ký của nó; không có nhật ký thì đọc như file."""
+    files = HadoopFiles(spark)
+    log_dir = f"{d.rstrip('/')}/_spark_metadata"
+    if not path_exists(spark, log_dir):
+        return reader.parquet(d)
+    entries = []
+    for full in files.glob_files(f"{log_dir}/*"):
+        name = full.rstrip("/").rsplit("/", 1)[-1]
+        if _SINK_LOG_RE.match(name):
+            entries.append((name, files.read_text(full) or ""))
+    rels = sink_log_relpaths(entries)
+    if not rels:
+        return None
+    return reader.parquet(*(f"{d.rstrip('/')}/{r}" for r in rels))
+
+
 def read_stream_table(spark: SparkSession, root: str, **options: str) -> DataFrame | None:
     """Đọc bảng do sink streaming ghi: gốc bảng gộp với mọi `<root>/_restored/<id>`.
 
-    Mỗi thư mục đọc riêng qua gốc của nó, nên Spark theo đúng nhật ký `_spark_metadata` của
-    thư mục đó (bỏ file của batch hỏng). Gốc bảng bỏ qua `_restored` (tên bắt đầu bằng "_").
-    Thư mục khôi phục chứa đầu ra sink cũ khi dựng lại cụm từ bản sao lưu (quyết định 21).
-    None nếu không thư mục nào có dữ liệu.
+    Gốc bảng đọc bằng Spark (theo `_spark_metadata`, bỏ file của batch hỏng; bỏ qua
+    `_restored` vì tên bắt đầu bằng "_"). Thư mục khôi phục chứa đầu ra sink cũ khi dựng lại
+    cụm từ bản sao lưu (quyết định 21); nhật ký của nó còn trỏ tới chỗ cũ nên đọc qua
+    `sink_log_relpaths`. None nếu không thư mục nào có dữ liệu.
     """
     if not path_exists(spark, root):
         return None
-    dirs = [root] + sorted(
+    restored = sorted(
         p for p, _ in HadoopFiles(spark).glob_dirs(f"{root.rstrip('/')}/{RESTORED_DIR}/*")
     )
     parts = []
-    for d in dirs:
+    for d in [root, *restored]:
         reader = spark.read.option("basePath", d)
         for k, v in options.items():
             reader = reader.option(k, v)
         try:
-            parts.append(reader.parquet(d))
+            df = reader.parquet(d) if d == root else _read_moved_sink_dir(spark, d, reader)
         except Exception as exc:  # noqa: BLE001
             if not is_empty_input_error(exc):
                 raise
+            df = None
+        if df is not None:
+            parts.append(df)
     if not parts:
         return None
     df = parts[0]
