@@ -61,22 +61,29 @@ docker exec namenode hdfs dfs -mkdir -p /data/raw
 for d in company_profile daily_ohlcv foreign_flow intraday_history macro_daily; do
   docker exec -e HADOOP_USER_NAME=stocklake namenode hdfs dfs -put /tmp/restore_raw/$d /data/raw/
 done
+# Bảng streaming: đầu ra sink cũ (cả _spark_metadata) vào <bảng>/_restored/<restore_id>
+# Thư mục đích phải chưa có (put vào đích đã có sẽ lồng thêm một cấp):
+# docker exec namenode hdfs dfs -test -e /data/raw/<bảng>/_restored/$RID phải trả mã 1.
+RID=20261130   # mã bản sao lưu
 for d in intraday_prices market_news; do
-  docker exec -e HADOOP_USER_NAME=spark namenode hdfs dfs -put /tmp/restore_raw/$d /data/raw/
+  docker exec -e HADOOP_USER_NAME=spark namenode hdfs dfs -mkdir -p /data/raw/$d/_restored
+  docker exec -e HADOOP_USER_NAME=spark namenode hdfs dfs -put /tmp/restore_raw/$d /data/raw/$d/_restored/$RID
 done
 docker exec namenode rm -rf /tmp/restore_raw
 docker cp -a <backup>/collector_state/. collector:/opt/stocklake/state/
 ```
 
-**Giới hạn đã biết (30/11/2026):** sau khi khôi phục theo cách này, streaming vào
-`raw/intraday_prices` và `raw/market_news` KHÔNG ghi được dòng nào. Lý do: `_spark_metadata` khôi
-phục đã có batch 0–85, còn checkpoint mới bắt đầu lại từ batch 0, và sink file của Spark bỏ qua mọi
-batch có số không lớn hơn batch cuối đã ghi. Hệ quả là `make e2e-sample` lỗi ở bước `verify-replay`.
-Sao lưu thêm `/checkpoints` cũng không đủ, vì offset trong checkpoint không còn khớp với Kafka đã
-xoá. Cách xử lý chưa chốt (Planning, việc còn mở). Các bước batch (mục 5) không bị ảnh hưởng.
+**Vì sao bảng streaming khôi phục vào `_restored/` (quyết định 21):** sink file của Spark bỏ qua
+mọi batch có số không lớn hơn batch cuối trong `_spark_metadata`. Nếu chép nguyên đầu ra sink cũ
+(batch 0–85) vào gốc bảng, checkpoint mới bắt đầu lại từ batch 0 và streaming không ghi được dòng
+nào. Khi đó job streaming dừng ngay với lỗi `SinkCheckpointMismatch` chỉ cách sửa. Đặt đầu ra cũ ở
+`_restored/<id>` thì sink bắt đầu nhật ký mới ở gốc bảng; job clean và `make counts` đọc gộp hai
+nơi, mỗi nơi theo nhật ký của chính nó. Không khôi phục `/checkpoints`: offset trong đó thuộc Kafka
+cũ đã xoá.
 
 Chủ sở hữu file chỉ để giống bản gốc (HDFS tắt kiểm quyền). Nên so danh sách (đường dẫn, kích
-thước) của `hdfs dfs -ls -R /data/raw` với bản sao lưu trước khi chạy tiếp. Thời gian: 2,5 phút cho raw (gồm so danh sách), vài giây cho collector state.
+thước) của `hdfs dfs -ls -R /data/raw` với bản sao lưu trước khi chạy tiếp; với hai bảng streaming,
+bỏ tiền tố `_restored/<RID>/` trước khi so. Thời gian: 2,5 phút cho raw (gồm so danh sách), vài giây cho collector state.
 
 ### Cách B: tải lại từ nguồn
 
