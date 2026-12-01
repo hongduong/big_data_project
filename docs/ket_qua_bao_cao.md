@@ -36,6 +36,19 @@ quyết định 20.
 
 Dung lượng raw: 10.299 file, 712MB trước nhân bản (1,42GB với replication 2).
 
+### 1.1 Sau khi sửa streaming trên cụm đã khôi phục (01/12/2026)
+
+Đầu ra sink cũ chuyển vào `_restored/20261130` (quyết định 21), xoá checkpoint, rồi
+`make e2e-sample` và `make counts`. So với số ngay sau khôi phục, 18 trên 19 bảng khớp đúng từng
+dòng; chỉ raw `intraday_prices` lệch:
+
+| Bảng | Sau khôi phục (30/11) | 01/12 | Chênh | Lý do |
+|---|---:|---:|---:|---|
+| raw intraday_prices | 1.003.246 | 1.048.350 | +45.104 | `_restored/20261130` giữ đủ 1.003.246 dòng cũ. Gốc bảng có 4 lượt replay × 11.276 bản tin = toàn bộ topic Kafka (end offset 45.104): 2 lượt e2e ngày 01/12 và 2 lượt e2e ngày 30/11 (16:18 và 16:40 UTC) vẫn còn trong Kafka. Checkpoint đã xoá nên sink đọc topic từ đầu. |
+
+Dòng replay có `replay_run_id` riêng và không đi vào clean nến phút: clean `intraday_1m` vẫn
+26.921.142 dòng.
+
 ## 2. Benchmark
 
 ### 2.1 Lưu trữ: cách phân vùng và small files (`storage-20261130T123038Z`, 3 vòng)

@@ -79,7 +79,12 @@ mọi batch có số không lớn hơn batch cuối trong `_spark_metadata`. N�
 nào. Khi đó job streaming dừng ngay với lỗi `SinkCheckpointMismatch` chỉ cách sửa. Đặt đầu ra cũ ở
 `_restored/<id>` thì sink bắt đầu nhật ký mới ở gốc bảng; job clean và `make counts` đọc gộp hai
 nơi, mỗi nơi theo nhật ký của chính nó. Không khôi phục `/checkpoints`: offset trong đó thuộc Kafka
-cũ đã xoá.
+cũ đã xoá. Đã kiểm ngày 01/12/2026: sau khi chuyển đầu ra cũ, `make e2e-sample` qua (295 giây)
+và mọi bảng giữ đúng số dòng, chỉ raw `intraday_prices` tăng thêm số bản tin đọc từ Kafka
+(`docs/ket_qua_bao_cao.md`, mục 1.1).
+
+Khôi phục khi volume Kafka còn (chỉ xoá dữ liệu HDFS): sink với checkpoint mới đọc topic từ đầu,
+nên mọi bản tin còn trong Kafka được ghi lại vào raw, mỗi lượt replay giữ `replay_run_id` riêng.
 
 Chủ sở hữu file chỉ để giống bản gốc (HDFS tắt kiểm quyền). Nên so danh sách (đường dẫn, kích
 thước) của `hdfs dfs -ls -R /data/raw` với bản sao lưu trước khi chạy tiếp; với hai bảng streaming,
