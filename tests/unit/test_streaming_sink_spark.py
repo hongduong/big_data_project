@@ -189,3 +189,83 @@ def test_count_replay_in_raw(spark, kafka_df, tmp_path):
     c = count_replay_in_raw(spark, "r1", out)
     # r1: offset 0, 1 (trùng), 2, 3 -> 4 dòng, 3 phân biệt.
     assert c == {"run_id": "r1", "raw_total": 4, "raw_distinct": 3}
+
+
+def _uri(path) -> str:
+    """Đường dẫn local tường minh: image Spark trên PC có fs mặc định là HDFS."""
+    return f"file://{path}"
+
+
+def _run_file_stream(spark, src, out, chk):
+    """Một lượt availableNow: JSON trong `src` -> sink Parquet `out` (phân vùng trade_date)."""
+    from stocklake.streaming.sinks.kafka_to_raw import check_sink_checkpoint
+
+    check_sink_checkpoint(spark, _uri(out), _uri(chk))
+    q = (
+        spark.readStream.schema("symbol STRING, n LONG, trade_date STRING")
+        .json(_uri(src))
+        .writeStream.format("parquet")
+        .option("path", _uri(out))
+        .option("checkpointLocation", _uri(chk))
+        .partitionBy("trade_date")
+        .trigger(availableNow=True)
+        .start()
+    )
+    q.awaitTermination()
+
+
+def _json_rows(path, name, rows):
+    path.mkdir(parents=True, exist_ok=True)
+    (path / name).write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def test_restore_into_restored_dir_keeps_old_rows_and_sink_continues(spark, tmp_path):
+    """Quyết định 21: ca khôi phục 30/11/2026 trên Spark thật (sink file + checkpoint)."""
+    import shutil
+
+    from stocklake.contracts import restored_path
+    from stocklake.etl.raw_to_clean._common import read_stream_table
+    from stocklake.streaming.sinks.kafka_to_raw import (
+        SinkCheckpointMismatch,
+        check_sink_checkpoint,
+    )
+
+    src, out = tmp_path / "src", tmp_path / "out"
+    old = [{"symbol": "AAA", "n": i, "trade_date": "2026-11-27"} for i in range(3)]
+    _json_rows(src, "a.json", old[:2])
+    _run_file_stream(spark, src, out, tmp_path / "chk_old")
+    _json_rows(src, "b.json", old[2:])
+    _run_file_stream(spark, src, out, tmp_path / "chk_old")  # chạy tiếp: guard cho qua
+    assert sorted((out / "_spark_metadata").iterdir())  # nhật ký sink thật có batch
+
+    # Khôi phục sai cách: chép nguyên đầu ra sink, checkpoint mới -> dừng với lỗi rõ ràng.
+    wrong = tmp_path / "wrong"
+    shutil.copytree(out, wrong)
+    with pytest.raises(SinkCheckpointMismatch, match="đã có batch tới 1"):
+        check_sink_checkpoint(spark, _uri(wrong), _uri(tmp_path / "chk_fresh"))
+
+    # Khôi phục đúng: đầu ra sink cũ vào <bảng>/_restored/<id>, checkpoint mới.
+    table = tmp_path / "table"
+    archive = restored_path(str(table), "20261130")
+    (table / "_restored").mkdir(parents=True)
+    shutil.copytree(out, archive)
+    src2 = tmp_path / "src2"
+    new = [{"symbol": "AAA", "n": 9, "trade_date": "2026-12-01"}]
+    _json_rows(src2, "c.json", new)
+    _run_file_stream(spark, src2, table, tmp_path / "chk_new")
+
+    assert spark.read.parquet(_uri(table)).count() == 1  # gốc bảng bỏ qua _restored
+    df = read_stream_table(spark, _uri(table))
+    got = sorted((r["n"], str(r["trade_date"])) for r in df.collect())
+    assert got == [(0, "2026-11-27"), (1, "2026-11-27"), (2, "2026-11-27"), (9, "2026-12-01")]
+
+
+def test_read_stream_table_only_restored_or_missing(spark, tmp_path):
+    from stocklake.etl.raw_to_clean._common import read_stream_table
+
+    assert read_stream_table(spark, _uri(tmp_path / "missing")) is None
+    table = tmp_path / "table"
+    src = tmp_path / "src"
+    _json_rows(src, "a.json", [{"symbol": "B", "n": 1, "trade_date": "2026-11-27"}])
+    _run_file_stream(spark, src, table / "_restored" / "r1", tmp_path / "chk")
+    assert read_stream_table(spark, _uri(table)).count() == 1

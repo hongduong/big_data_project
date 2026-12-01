@@ -23,13 +23,14 @@ Exactly-once vào file sink dựa vào checkpoint + _spark_metadata; không gom 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from stocklake.common.logging import get_logger
-from stocklake.contracts.paths import checkpoint_path, table_path
+from stocklake.contracts.paths import RESTORED_DIR, checkpoint_path, table_path
 from stocklake.contracts.schemas import RAW_INTRADAY_PRICES, RAW_MARKET_NEWS
 from stocklake.contracts.topics import INTRADAY_PRICES, MARKET_NEWS, TopicSpec
 
@@ -211,6 +212,71 @@ def _offset_total(offsets: Any) -> int | None:
     return total
 
 
+# ---------------------------------------------------------------- guard checkpoint / sink
+
+_BATCH_FILE_RE = re.compile(r"^(\d+)(?:\.compact)?$")
+
+
+class SinkCheckpointMismatch(RuntimeError):
+    """Sink đã có batch mà checkpoint không theo kịp: Spark sẽ bỏ qua batch, ghi 0 dòng."""
+
+
+def _latest_batch(names: Any) -> int | None:
+    """Batch id lớn nhất trong tên file nhật ký (`12`, `9.compact`); bỏ `.tmp`, `.crc`..."""
+    ids = [int(m.group(1)) for n in names if (m := _BATCH_FILE_RE.match(str(n)))]
+    return max(ids) if ids else None
+
+
+def sink_checkpoint_conflict(
+    offset_names: Any, sink_log_names: Any, *, output: str = "", checkpoint: str = ""
+) -> str | None:
+    """Thông báo lỗi nếu checkpoint không khớp nhật ký sink, None nếu chạy được.
+
+    `offset_names`: tên file trong `<checkpoint>/offsets`; `sink_log_names`: tên file trong
+    `<output>/_spark_metadata`. Sink chỉ ghi batch N sau khi checkpoint đã ghi offsets/N, nên
+    trạng thái hợp lệ luôn có batch cuối của sink <= batch cuối của checkpoint (bằng nhau khi
+    job bị kill sau lúc sink ghi, trước lúc commit). Ngược lại (thường gặp: checkpoint mới
+    sau khi khôi phục raw từ bản sao lưu) thì FileStreamSink bỏ qua mọi batch có số <= batch
+    cuối đã ghi và job "chạy được" mà không ghi dòng nào (quyết định 21).
+    """
+    sink_latest = _latest_batch(sink_log_names)
+    if sink_latest is None:
+        return None
+    ckpt_latest = _latest_batch(offset_names)
+    if ckpt_latest is not None and sink_latest <= ckpt_latest:
+        return None
+    ckpt_state = "mới (chưa có batch)" if ckpt_latest is None else f"chỉ tới batch {ckpt_latest}"
+    return (
+        f"Sink {output or '?'} đã có batch tới {sink_latest} trong _spark_metadata nhưng "
+        f"checkpoint {checkpoint or '?'} {ckpt_state}; Spark sẽ bỏ qua các batch này và ghi "
+        "0 dòng. Nếu raw vừa khôi phục từ bản sao lưu: chuyển đầu ra sink cũ (gồm "
+        f"_spark_metadata) vào {output or '<bảng>'}/{RESTORED_DIR}/<restore_id> "
+        "(docs/huong_dan_chay.md, mục 4), hoặc dùng cặp --output/--checkpoint mới."
+    )
+
+
+def _list_names(spark: SparkSession, path: str) -> list[str]:
+    """Tên các mục trong thư mục qua Hadoop FileSystem; thư mục chưa có thì rỗng."""
+    jvm = spark._jvm
+    p = jvm.org.apache.hadoop.fs.Path(path)
+    fs = p.getFileSystem(spark._jsc.hadoopConfiguration())
+    if not fs.exists(p):
+        return []
+    return [str(st.getPath().getName()) for st in fs.listStatus(p)]
+
+
+def check_sink_checkpoint(spark: SparkSession, output: str, checkpoint: str) -> None:
+    """Dừng với SinkCheckpointMismatch trước khi start query nếu checkpoint không khớp sink."""
+    msg = sink_checkpoint_conflict(
+        _list_names(spark, f"{checkpoint.rstrip('/')}/offsets"),
+        _list_names(spark, f"{output.rstrip('/')}/_spark_metadata"),
+        output=output,
+        checkpoint=checkpoint,
+    )
+    if msg:
+        raise SinkCheckpointMismatch(msg)
+
+
 def progress_to_metrics(p: Mapping[str, Any], observe_name: str = OBSERVE_NAME) -> dict[str, Any]:
     """Một dòng metrics gọn từ progress JSON của Spark.
 
@@ -336,12 +402,15 @@ def start_intraday_stream(
         reader = reader.option("maxOffsetsPerTrigger", int(max_offsets_per_trigger))
     raw = parse_intraday(reader.load(), observe_name=OBSERVE_NAME)
     out = dedup_intraday(raw, dedup_watermark)
+    path = output or table_path("raw", RAW_INTRADAY_PRICES.name)
+    chk = checkpoint or checkpoint_path(CHECKPOINT_JOB)
+    check_sink_checkpoint(spark, path, chk)
     writer = (
         out.writeStream.format("parquet")
         .queryName(QUERY_NAME)
         .outputMode("append")
-        .option("path", output or table_path("raw", RAW_INTRADAY_PRICES.name))
-        .option("checkpointLocation", checkpoint or checkpoint_path(CHECKPOINT_JOB))
+        .option("path", path)
+        .option("checkpointLocation", chk)
         .partitionBy(*RAW_INTRADAY_PRICES.partition_by)
     )
     writer = (
@@ -585,12 +654,15 @@ def start_news_stream(
         reader = reader.option("maxOffsetsPerTrigger", int(max_offsets_per_trigger))
     raw = parse_news(reader.load(), observe_name=NEWS_OBSERVE_NAME)
     out = dedup_news(raw, dedup_watermark)
+    path = output or table_path("raw", RAW_MARKET_NEWS.name)
+    chk = checkpoint or checkpoint_path(NEWS_CHECKPOINT_JOB)
+    check_sink_checkpoint(spark, path, chk)
     writer = (
         out.writeStream.format("parquet")
         .queryName(NEWS_QUERY_NAME)
         .outputMode("append")
-        .option("path", output or table_path("raw", RAW_MARKET_NEWS.name))
-        .option("checkpointLocation", checkpoint or checkpoint_path(NEWS_CHECKPOINT_JOB))
+        .option("path", path)
+        .option("checkpointLocation", chk)
         .partitionBy(*RAW_MARKET_NEWS.partition_by)
     )
     writer = (

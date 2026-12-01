@@ -4,6 +4,8 @@ import json
 import subprocess
 import sys
 
+import pytest
+
 from stocklake.contracts.schemas import RAW_INTRADAY_PRICES
 from stocklake.streaming.sinks.kafka_to_raw import (
     STREAM_CONF,
@@ -11,6 +13,7 @@ from stocklake.streaming.sinks.kafka_to_raw import (
     MetricsRecorder,
     progress_dict,
     progress_to_metrics,
+    sink_checkpoint_conflict,
 )
 
 PROGRESS = {
@@ -146,3 +149,33 @@ def test_intraday_job_cli_has_optional_topic():
 
     src = (Path(__file__).resolve().parents[2] / "jobs/streaming/intraday_to_raw.py").read_text()
     assert '"--topic"' in src and "topic=a.topic" in src
+
+
+SINK_0_85 = [*(str(i) for i in range(80, 86)), "79.compact", ".85.crc", "86.tmp"]
+
+
+@pytest.mark.parametrize(
+    ("offsets", "sink", "ok"),
+    [
+        ([], [], True),  # cụm mới: chưa có gì
+        (["0", "1"], [], True),  # checkpoint có, sink chưa ghi batch nào
+        ([], SINK_0_85, False),  # khôi phục raw, checkpoint mới (ca 30/11/2026)
+        ([str(i) for i in range(86)], SINK_0_85, True),  # chạy tiếp bình thường
+        ([*(str(i) for i in range(87)), ".86.crc"], SINK_0_85, True),  # offsets đi trước
+        ([str(i) for i in range(85)], SINK_0_85, False),  # checkpoint cũ hơn sink
+        (["0"], ["9.compact"], False),  # chỉ còn file compact
+        ([".0.crc", "0.tmp"], ["0"], False),  # file tạm không tính là batch
+    ],
+)
+def test_sink_checkpoint_conflict(offsets, sink, ok):
+    msg = sink_checkpoint_conflict(offsets, sink, output="/o", checkpoint="/c")
+    assert (msg is None) is ok
+
+
+def test_sink_checkpoint_conflict_message():
+    msg = sink_checkpoint_conflict([], SINK_0_85, output="/data/raw/x", checkpoint="/chk/x")
+    assert "batch tới 85" in msg
+    assert "checkpoint /chk/x mới" in msg
+    assert "/data/raw/x/_restored/<restore_id>" in msg
+    msg = sink_checkpoint_conflict(["3"], ["9.compact"], output="/o", checkpoint="/c")
+    assert "chỉ tới batch 3" in msg
