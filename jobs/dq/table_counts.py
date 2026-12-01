@@ -6,7 +6,8 @@ hoặc series_id thì số giá trị phân biệt. Bảng chưa có thì nằm 
 `errors` (job không dừng). Thư mục ghi bằng streaming (có `_spark_metadata`, vd raw
 intraday_prices, market_news) đọc bằng `spark.read.parquet(path)` thường để Spark theo nhật ký
 metadata (bỏ file của batch hỏng); thư mục khác đọc kèm basePath (cột phân vùng từ đường dẫn) và
-bỏ file tạm (`pathGlobFilter=*.parquet`), raw thêm mergeSchema.
+bỏ file tạm (`pathGlobFilter=*.parquet`), raw thêm mergeSchema. Bảng streaming có thư mục
+`_restored/` (khôi phục từ bản sao lưu, quyết định 21) thì đếm gộp gốc bảng với các thư mục đó.
 
 Chạy: spark-submit jobs/dq/table_counts.py
 """
@@ -16,7 +17,7 @@ from datetime import datetime, timezone
 
 from stocklake.common.spark import get_spark
 from stocklake.contracts import ALL_SCHEMAS, table_path
-from stocklake.contracts.paths import DATA_LAYERS
+from stocklake.contracts.paths import DATA_LAYERS, RESTORED_DIR
 
 DATE_COLS = ("trade_date", "obs_date", "snapshot_date", "ingest_date")
 TS_COLS = ("bar_ts", "published_ts", "run_ts")
@@ -30,6 +31,15 @@ def _exists(spark, path):
 
 
 def _read(spark, layer, path):
+    restored = _exists(spark, f"{path}/{RESTORED_DIR}")
+    if restored:
+        # Đầu ra sink cũ khôi phục từ bản sao lưu (quyết định 21): đọc gộp với gốc bảng.
+        from stocklake.etl.raw_to_clean._common import read_stream_table
+
+        df = read_stream_table(spark, path)
+        if df is None:
+            raise RuntimeError(f"{path}: không có dữ liệu ở gốc bảng lẫn {RESTORED_DIR}/")
+        return df, "spark_metadata+restored"
     if _exists(spark, f"{path}/_spark_metadata"):
         return spark.read.parquet(path), "spark_metadata"
     reader = spark.read.option("basePath", path).option("pathGlobFilter", "*.parquet")
