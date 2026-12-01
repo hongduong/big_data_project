@@ -26,8 +26,7 @@ from stocklake.contracts.paths import DATA_BASE
 from stocklake.etl.raw_to_clean._common import (
     clean_write_lock,
     conform,
-    is_empty_input_error,
-    path_exists,
+    read_stream_table,
     report_lock_lost,
     select_contract,
     vn_date,
@@ -79,16 +78,8 @@ def clean_market_news(raw_df: DataFrame) -> DataFrame:
 
 
 def read_raw_market_news(spark: SparkSession, *, base: str = DATA_BASE) -> DataFrame | None:
-    """Đọc raw market_news qua gốc bảng (tôn trọng `_spark_metadata`); None nếu chưa có."""
-    root = table_path("raw", RAW.name, base)
-    if not path_exists(spark, root):
-        return None
-    try:
-        return spark.read.option("basePath", root).option("mergeSchema", "true").parquet(root)
-    except Exception as exc:  # noqa: BLE001
-        if is_empty_input_error(exc):
-            return None
-        raise
+    """Đọc raw market_news (gốc bảng và `_restored/*`, theo `_spark_metadata`); None nếu chưa có."""
+    return read_stream_table(spark, table_path("raw", RAW.name, base), mergeSchema="true")
 
 
 def _write(spark: SparkSession, clean: DataFrame, path: str) -> None:

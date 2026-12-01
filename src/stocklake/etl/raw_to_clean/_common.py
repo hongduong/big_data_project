@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 from stocklake.common.logging import get_logger
-from stocklake.contracts import TableSchema, to_spark
+from stocklake.contracts import RESTORED_DIR, TableSchema, to_spark
 
 if TYPE_CHECKING:
     from pyspark.sql import Column, DataFrame, SparkSession
@@ -63,6 +63,37 @@ def path_exists(spark: SparkSession, path: str) -> bool:
     jvm = spark._jvm
     p = jvm.org.apache.hadoop.fs.Path(path)
     return bool(p.getFileSystem(spark._jsc.hadoopConfiguration()).exists(p))
+
+
+def read_stream_table(spark: SparkSession, root: str, **options: str) -> DataFrame | None:
+    """Đọc bảng do sink streaming ghi: gốc bảng gộp với mọi `<root>/_restored/<id>`.
+
+    Mỗi thư mục đọc riêng qua gốc của nó, nên Spark theo đúng nhật ký `_spark_metadata` của
+    thư mục đó (bỏ file của batch hỏng). Gốc bảng bỏ qua `_restored` (tên bắt đầu bằng "_").
+    Thư mục khôi phục chứa đầu ra sink cũ khi dựng lại cụm từ bản sao lưu (quyết định 21).
+    None nếu không thư mục nào có dữ liệu.
+    """
+    if not path_exists(spark, root):
+        return None
+    dirs = [root] + sorted(
+        p for p, _ in HadoopFiles(spark).glob_dirs(f"{root.rstrip('/')}/{RESTORED_DIR}/*")
+    )
+    parts = []
+    for d in dirs:
+        reader = spark.read.option("basePath", d)
+        for k, v in options.items():
+            reader = reader.option(k, v)
+        try:
+            parts.append(reader.parquet(d))
+        except Exception as exc:  # noqa: BLE001
+            if not is_empty_input_error(exc):
+                raise
+    if not parts:
+        return None
+    df = parts[0]
+    for other in parts[1:]:
+        df = df.unionByName(other, allowMissingColumns=True)
+    return df
 
 
 def is_empty_input_error(exc: Exception) -> bool:

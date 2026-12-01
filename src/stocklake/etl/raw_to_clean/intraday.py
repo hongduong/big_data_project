@@ -32,7 +32,7 @@ from contextlib import ExitStack
 from typing import TYPE_CHECKING, Any
 
 from stocklake.common.logging import get_logger
-from stocklake.contracts import get_schema, table_path
+from stocklake.contracts import RESTORED_DIR, get_schema, table_path
 from stocklake.contracts.paths import DATA_BASE
 from stocklake.etl.raw_to_clean import _incremental as inc
 from stocklake.etl.raw_to_clean._common import (
@@ -42,6 +42,7 @@ from stocklake.etl.raw_to_clean._common import (
     is_empty_input_error,
     job_owner,
     path_exists,
+    read_stream_table,
     report_lock_lost,
     select_contract,
     vn_date,
@@ -223,7 +224,7 @@ def read_raw_intraday(
     months: list[str] | None = None,
     base: str = DATA_BASE,
 ) -> DataFrame | None:
-    """Đọc raw intraday_prices (qua gốc bảng: tôn trọng `_spark_metadata`); None nếu chưa có.
+    """Đọc raw intraday_prices (gốc bảng và `_restored/*`); None nếu chưa có.
 
     `dates`/`months`: chỉ giữ dòng có bar_ts thuộc các tháng (giờ VN) đó. Lọc thêm phân vùng
     trade_date theo cùng khoảng ngày để Spark tỉa phân vùng (sink tính trade_date = ngày VN của
@@ -234,7 +235,7 @@ def read_raw_intraday(
     root = table_path("raw", RAW.name, base)
     if not path_exists(spark, root):
         return None
-    df = _read_hive_parquet(spark, root)
+    df = read_stream_table(spark, root)
     if df is None:
         return None
     wanted = inc.normalise_months([*(dates or []), *(months or [])])
@@ -403,19 +404,29 @@ def _read_inputs(
 
 
 def list_input_dirs(files: Any, base: str = DATA_BASE) -> dict[str, list[inc.DirInfo]]:
-    """Thư mục lá của raw kèm mtime: history `source=*/year=*`, streaming `trade_date=*`."""
+    """Thư mục lá của raw kèm mtime: history `source=*/year=*`, streaming `trade_date=*`.
+
+    Streaming gồm cả `_restored/<id>/trade_date=*`.
+    """
+    stream_root = table_path("raw", RAW.name, base)
     roots = {
-        inc.HISTORY: f"{table_path('raw', HISTORY_TABLE, base)}/source=*/year=*",
-        inc.STREAM: f"{table_path('raw', RAW.name, base)}/trade_date=*",
+        inc.HISTORY: [f"{table_path('raw', HISTORY_TABLE, base)}/source=*/year=*"],
+        # Đầu ra sink cũ khôi phục từ bản sao lưu (quyết định 21): cùng tên thư mục lá thì
+        # gộp làm một, lấy mtime lớn nhất.
+        inc.STREAM: [
+            f"{stream_root}/trade_date=*",
+            f"{stream_root}/{RESTORED_DIR}/*/trade_date=*",
+        ],
     }
     out: dict[str, list[inc.DirInfo]] = {}
-    for origin, pattern in roots.items():
-        items = []
-        for path, mtime in files.glob_dirs(pattern):
-            name = inc.dir_name(origin, path)
-            if name is not None:
-                items.append(inc.DirInfo(name, int(mtime)))
-        out[origin] = sorted(items, key=lambda d: d.name)
+    for origin, patterns in roots.items():
+        latest: dict[str, int] = {}
+        for pattern in patterns:
+            for path, mtime in files.glob_dirs(pattern):
+                name = inc.dir_name(origin, path)
+                if name is not None:
+                    latest[name] = max(latest.get(name, 0), int(mtime))
+        out[origin] = [inc.DirInfo(n, latest[n]) for n in sorted(latest)]
     return out
 
 

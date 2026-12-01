@@ -524,3 +524,31 @@ def test_shuffle_partitions_for(rows, base, expected):
     from stocklake.etl.raw_to_clean.intraday import shuffle_partitions_for
 
     assert shuffle_partitions_for(rows, base) == expected
+
+
+def test_list_input_dirs_merges_restored_stream_dirs():
+    from stocklake.etl.raw_to_clean.intraday import list_input_dirs
+
+    root = "hdfs://nn:8020/data/raw"
+    listing = {
+        "/data/raw/intraday_history/source=*/year=*": [
+            (f"{root}/intraday_history/source=vci/year=2026", 5),
+        ],
+        "/data/raw/intraday_prices/trade_date=*": [
+            (f"{root}/intraday_prices/trade_date=2026-11-30", 200),
+            (f"{root}/intraday_prices/trade_date=2026-12-01", 300),
+        ],
+        "/data/raw/intraday_prices/_restored/*/trade_date=*": [
+            (f"{root}/intraday_prices/_restored/20261130/trade_date=2026-11-27", 100),
+            (f"{root}/intraday_prices/_restored/20261130/trade_date=2026-11-30", 150),
+            (f"{root}/intraday_prices/_restored/20261201/trade_date=2026-11-30", 250),
+        ],
+    }
+    files = SimpleNamespace(glob_dirs=lambda pattern: listing.get(pattern, []))
+    out = list_input_dirs(files)
+    assert out[H] == [DirInfo("source=vci/year=2026", 5)]
+    assert out[S] == [
+        DirInfo("trade_date=2026-11-27", 100),
+        DirInfo("trade_date=2026-11-30", 250),
+        DirInfo("trade_date=2026-12-01", 300),
+    ]
