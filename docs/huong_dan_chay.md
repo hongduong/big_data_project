@@ -123,6 +123,33 @@ Sau lần đầu, `make etl-clean` (không `--full`) chỉ dựng lại tháng c
 Dashboard: `http://<HOST_BIND>:8501` (trang chủ và 7 trang: Biểu đồ giá, Thị trường, Độ rộng thị
 trường, Khối ngoại, Chất lượng dữ liệu, Mô hình, Benchmark).
 
+### Chạy hằng ngày (cron)
+
+`make daily` (= `scripts/daily_pipeline.sh`) cập nhật dữ liệu sau giờ đóng cửa: `make health` →
+danh sách mã HOSE từ `clean/company_profile` (`jobs/ingest/universe_symbols.py`, đọc WebHDFS) →
+nến ngày 412 mã + VNINDEX, VN30 → khối ngoại 412 mã + VNINDEX → vĩ mô → `make etl-clean` (tăng
+dần) → `make etl-clean-ref` → `make dq` → `make curated` → `make counts`. Mỗi lần tải lấy 5 ngày
+gần nhất (`--days N`), 1 request/giây mỗi nguồn, khoảng 15 phút cho 412 mã.
+
+| Lệnh | Việc |
+|---|---|
+| `make daily DAILY_ARGS=--dry-run` | Chỉ in các bước và lệnh, không chạy gì |
+| `make daily` | Chạy một lượt thật (ngoài giờ giao dịch) |
+| `make daily DAILY_ARGS="--days 10"` | Lấy bù 10 ngày |
+
+- Log: `~/logs/cron/daily_<YYYYmmdd_HHMMSS>.log`, mỗi dòng có ngày giờ, mỗi bước ghi số giây.
+- Từ chối chạy trong 8:45–15:15 thứ 2–6 (mã 4) và khi đang có lượt khác (mã 3, `flock`).
+- Bước tải nguồn lỗi (vài mã lỗi, hay nguồn chặn 429/403) không chặn ETL: các bước sau vẫn chạy,
+  cuối cùng thoát mã 5. Bước ETL/DQ/curated lỗi thì dừng ngay.
+- Chạy lại cùng ngày: job ingest có state và ghi đè theo khoá, job clean khử trùng, nên số dòng
+  clean không đổi.
+- Cài lịch (18:00 thứ 2–6, giờ VN), chỉ khi nhóm đã duyệt; cụm phải chạy liên tục những ngày đó:
+
+```bash
+crontab -l 2>/dev/null | cat - conf/cron/stocklake.cron | crontab -   # cài
+crontab -l | grep -v 'stocklake-daily' | crontab -                    # gỡ
+```
+
 ## 6. Benchmark
 
 Chạy từng bộ một; không chạy cùng job Spark nào khác; chạy `make health` sau mỗi bộ. `--cleanup` xoá

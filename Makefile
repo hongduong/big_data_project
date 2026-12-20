@@ -33,6 +33,8 @@ DQ_ARGS      ?=
 CLEAN_ARGS   ?=
 MACRO_ARGS   ?=
 FLOW_ARGS    ?=
+# Daily pipeline (V6): scripts/daily_pipeline.sh [--days N] [--dry-run].
+DAILY_ARGS   ?=
 PROFILE_ARGS ?=
 RSS_ARGS     ?= --max-polls 1
 NEWS_ARGS    ?=
@@ -64,7 +66,7 @@ endif
         ingest-macro ingest-foreign-flow ingest-profile \
         rss-once stream-news-once dq dq-tables counts curated market-sql ml \
         bench-storage bench-scaleout bench-streaming bench-fault bench-fault-consumer bench-summary \
-        bench-export-curated
+        bench-export-curated daily
 
 help:
 	@echo "Targets:"
@@ -102,6 +104,8 @@ help:
 	@echo "  dq-tables [DQT_ARGS=]   5 check groups on the batch tables (measure only) -> curated/dq_report"
 	@echo "  dq [DQ_ARGS=] [DQT_ARGS=]   dq-tables then dq-intraday"
 	@echo "  counts             row counts and date ranges of every raw/clean/curated table"
+	@echo "  daily [DAILY_ARGS='--days 5 --dry-run']   daily pipeline: daily bars, foreign flow, macro -> clean"
+	@echo "                     -> DQ -> curated -> counts (log ~/logs/cron/; refuses trading hours; cron: conf/cron/)"
 	@echo "  curated [CURATED_ARGS=]   build curated market_daily and symbol_daily_features from clean"
 	@echo "  market-sql         Spark SQL analytics: market, breadth, liquidity, foreign flow (JSON)"
 	@echo "  ml [ML_ARGS=]      Logistic Regression T+5, naive baselines, leakage scenarios -> curated/ml_results"
@@ -416,6 +420,9 @@ bench-summary:
 bench-export-curated:
 	@$(COMPOSE) run --rm --no-deps -T -v "$(CURDIR)/benchmarks:/work/benchmarks" \
 	  dashboard python /work/benchmarks/summary/export_curated.py $(EXPORT_ARGS)
+
+daily:
+	@scripts/daily_pipeline.sh $(DAILY_ARGS)
 
 counts:
 	@echo "== row counts per table"
