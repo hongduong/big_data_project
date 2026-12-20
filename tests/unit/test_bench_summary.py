@@ -378,6 +378,12 @@ def test_doc_kinds_storage_theo_case():
     assert sd.pick_latest([fc_new, main_old], "storage", "main") is main_old
     assert sd.pick_latest([fc_new, main_old], "storage", "format") is fc_new
     assert sd.pick_latest([fc_new, main_old], "storage", "codec") is fc_new
+    # lượt thật có thêm dòng thống kê bảng nguồn: vẫn chỉ là format/codec
+    src = _r("partition=year_month/table=clean.intraday_1m", "rows", 26921142)
+    fc_real = _doc("storage", "s10", "2026-12-24T00:00:00", trial=False,
+                   rows=[src, *_variant_rows()])  # fmt: skip
+    assert sd.doc_kinds(fc_real) == {"format", "codec"}
+    assert sd.pick_latest([fc_real, main_old], "storage", "main") is main_old
     assert {"storage_format", "storage_codec"} <= set(sd.BENCH_TOPICS)
 
 

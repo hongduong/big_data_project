@@ -59,7 +59,13 @@ def doc_kinds(doc: dict[str, Any]) -> set[str]:
     'format', 'codec' theo case có trong rows; bộ khác: {run_kind(doc)}."""
     if doc.get("suite") != "storage":
         return {run_kind(doc)}
-    cases = [str(r.get("case", "")) for r in doc.get("rows") or []]
+    # `partition=year_month/table=clean.intraday_1m` là thống kê bảng NGUỒN mà mọi lượt đều ghi
+    # (kể cả lượt chỉ format/codec), không phải số đo phân vùng: không tính vào 'main'.
+    cases = [
+        c
+        for c in (str(r.get("case", "")) for r in doc.get("rows") or [])
+        if not (c.startswith("partition=") and "/table=" in c)
+    ]
     kinds = {k for k, pre in STORAGE_KIND_PREFIX.items() if any(c.startswith(pre) for c in cases)}
     return kinds or {"main"}  # file cũ / case lạ: coi như biểu đồ storage chính
 
