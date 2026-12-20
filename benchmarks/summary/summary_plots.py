@@ -487,9 +487,15 @@ def plot_streaming(doc: dict[str, Any], out_path: Path) -> Path:
     title = "Benchmark streaming: Kafka → Spark Structured Streaming → HDFS" + sd.trial_suffix(
         not sd.is_official(doc)
     )
+    if len(doc.get("_sources") or []) > 1:  # gộp nhiều lượt (sd.merge_by_rate)
+        src = "Nguồn (gộp theo tốc độ): " + ", ".join(doc["_sources"])
+        dur = "thời lượng mỗi mức theo từng lượt"
+    else:
+        src = _source_line(doc)
+        dur = f"mỗi mức gửi {sd.fmt_num(cfg.get('seconds'), 0)} s"
     sub = (
-        f"{_source_line(doc)} · mỗi mức gửi {sd.fmt_num(cfg.get('seconds'), 0)} s, trigger "
-        f"{cfg.get('trigger', '?')} · độ trễ = lúc commit micro-batch − produced_ts"
+        f"{src} · {dur}, trigger {cfg.get('trigger', '?')} · "
+        "độ trễ = lúc commit micro-batch − produced_ts"
     )
     return _save(fig, out_path, title, sub)
 
