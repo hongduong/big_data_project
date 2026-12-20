@@ -1,0 +1,2008 @@
+{
+  "suite": "storage",
+  "run_id": "storage-20261220T060842Z",
+  "run_ts": "2026-12-20T06:14:34+00:00",
+  "trial": true,
+  "config": {
+    "sections": [
+      "format",
+      "codec"
+    ],
+    "layouts": [
+      "by_year",
+      "by_year_symbol"
+    ],
+    "queries": [
+      "one_symbol_year",
+      "one_month",
+      "full_scan_by_year"
+    ],
+    "variants": [
+      "fmt_csv",
+      "fmt_parquet",
+      "fmt_parquet_year_month",
+      "codec_snappy",
+      "codec_zstd"
+    ],
+    "copy_symbols": "all",
+    "copy_years": [
+      2024
+    ],
+    "repeats_warm": 2,
+    "rounds": 1,
+    "spark_submit_conf": {},
+    "bench_root": "/bench/storage/storage-20261220T060842Z",
+    "source": "/data/clean/intraday_1m",
+    "query_symbol": "FPT",
+    "query_year": 2024,
+    "query_month": 12,
+    "spark_conf": {
+      "spark.executor.memory": "3g",
+      "spark.executor.cores": "2",
+      "spark.driver.memory": "1400m",
+      "spark.sql.shuffle.partitions": "12",
+      "spark.sql.adaptive.enabled": null,
+      "spark.sql.adaptive.coalescePartitions.enabled": null,
+      "spark.sql.files.maxPartitionBytes": null,
+      "spark.sql.files.openCostInBytes": null,
+      "spark.sql.parquet.compression.codec": null
+    },
+    "spark_executors": 3,
+    "elapsed_seconds": 352.2,
+    "trial": true
+  },
+  "env": {
+    "git_commit": "c21cd3c",
+    "git_dirty": true,
+    "spark_image": "sha256:8977beddc741",
+    "spark_version": "3.5.9",
+    "alive_workers": 3,
+    "host": "Linux 7.0.0-44-generic x86_64"
+  },
+  "rows": [
+    {
+      "case": "partition=year_month/table=clean.intraday_1m",
+      "metric": "files",
+      "value": 39.0,
+      "unit": "count"
+    },
+    {
+      "case": "partition=year_month/table=clean.intraday_1m",
+      "metric": "bytes",
+      "value": 351548816.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "partition=year_month/table=clean.intraday_1m",
+      "metric": "avg_file_bytes",
+      "value": 9014072.205128206,
+      "unit": "bytes"
+    },
+    {
+      "case": "partition=year_month/table=clean.intraday_1m",
+      "metric": "space_consumed_bytes",
+      "value": 703126962.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "partition=year_month/table=clean.intraday_1m",
+      "metric": "rows",
+      "value": 8525056.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=csv",
+      "metric": "write_seconds",
+      "value": 30.831,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv",
+      "metric": "files",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=csv",
+      "metric": "bytes",
+      "value": 984271921.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "format=csv",
+      "metric": "avg_file_bytes",
+      "value": 984271921.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "format=csv",
+      "metric": "space_consumed_bytes",
+      "value": 1968543842.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "format=csv",
+      "metric": "rows",
+      "value": 8525056.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=csv",
+      "metric": "dirs",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet",
+      "metric": "write_seconds",
+      "value": 19.611,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet",
+      "metric": "files",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet",
+      "metric": "bytes",
+      "value": 85788901.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "format=parquet",
+      "metric": "avg_file_bytes",
+      "value": 85788901.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "format=parquet",
+      "metric": "space_consumed_bytes",
+      "value": 171577802.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "format=parquet",
+      "metric": "rows",
+      "value": 8525056.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet",
+      "metric": "dirs",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet_year_month",
+      "metric": "write_seconds",
+      "value": 9.257,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month",
+      "metric": "files",
+      "value": 12.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet_year_month",
+      "metric": "bytes",
+      "value": 80528577.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "format=parquet_year_month",
+      "metric": "avg_file_bytes",
+      "value": 6710714.75,
+      "unit": "bytes"
+    },
+    {
+      "case": "format=parquet_year_month",
+      "metric": "space_consumed_bytes",
+      "value": 161057154.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "format=parquet_year_month",
+      "metric": "rows",
+      "value": 8525056.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet_year_month",
+      "metric": "dirs",
+      "value": 14.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=snappy",
+      "metric": "write_seconds",
+      "value": 5.918,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy",
+      "metric": "files",
+      "value": 12.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=snappy",
+      "metric": "bytes",
+      "value": 80528577.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "codec=snappy",
+      "metric": "avg_file_bytes",
+      "value": 6710714.75,
+      "unit": "bytes"
+    },
+    {
+      "case": "codec=snappy",
+      "metric": "space_consumed_bytes",
+      "value": 161057154.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "codec=snappy",
+      "metric": "rows",
+      "value": 8525056.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=snappy",
+      "metric": "dirs",
+      "value": 14.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=zstd",
+      "metric": "write_seconds",
+      "value": 5.482,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd",
+      "metric": "files",
+      "value": 12.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=zstd",
+      "metric": "bytes",
+      "value": 69662413.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "codec=zstd",
+      "metric": "avg_file_bytes",
+      "value": 5805201.083333333,
+      "unit": "bytes"
+    },
+    {
+      "case": "codec=zstd",
+      "metric": "space_consumed_bytes",
+      "value": 139324826.0,
+      "unit": "bytes"
+    },
+    {
+      "case": "codec=zstd",
+      "metric": "rows",
+      "value": 8525056.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=zstd",
+      "metric": "dirs",
+      "value": 14.0,
+      "unit": "count"
+    },
+    {
+      "case": "build",
+      "metric": "submit_seconds",
+      "value": 83.45106646500062,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_symbol_year/cache=cold",
+      "metric": "read_seconds",
+      "value": 9.0825,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_symbol_year/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=csv/query=one_symbol_year/cache=cold",
+      "metric": "plan_seconds",
+      "value": 2.1446,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_symbol_year/cache=cold",
+      "metric": "action_seconds",
+      "value": 6.9379,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_symbol_year/cache=warm",
+      "metric": "read_seconds",
+      "value": 2.61655,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_symbol_year/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.07728677118368946,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_symbol_year/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=csv/query=one_symbol_year/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.0553,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_symbol_year/cache=warm",
+      "metric": "action_seconds",
+      "value": 2.56125,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_symbol_year",
+      "metric": "submit_seconds",
+      "value": 18.912907345998974,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_month/cache=cold",
+      "metric": "read_seconds",
+      "value": 12.3409,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_month/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=csv/query=one_month/cache=cold",
+      "metric": "plan_seconds",
+      "value": 2.5524,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_month/cache=cold",
+      "metric": "action_seconds",
+      "value": 9.7885,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_month/cache=warm",
+      "metric": "read_seconds",
+      "value": 4.2672,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_month/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.4679632677892568,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_month/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=csv/query=one_month/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.09535,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_month/cache=warm",
+      "metric": "action_seconds",
+      "value": 4.17185,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=one_month",
+      "metric": "submit_seconds",
+      "value": 25.481304423003166,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=full_scan_by_year/cache=cold",
+      "metric": "read_seconds",
+      "value": 9.9688,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=full_scan_by_year/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=csv/query=full_scan_by_year/cache=cold",
+      "metric": "plan_seconds",
+      "value": 2.1279,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=full_scan_by_year/cache=cold",
+      "metric": "action_seconds",
+      "value": 7.8409,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=full_scan_by_year/cache=warm",
+      "metric": "read_seconds",
+      "value": 2.9471,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=full_scan_by_year/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.011879393923933947,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=full_scan_by_year/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=csv/query=full_scan_by_year/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.09465000000000001,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=full_scan_by_year/cache=warm",
+      "metric": "action_seconds",
+      "value": 2.85245,
+      "unit": "s"
+    },
+    {
+      "case": "format=csv/query=full_scan_by_year",
+      "metric": "submit_seconds",
+      "value": 20.597126984997885,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_symbol_year/cache=cold",
+      "metric": "read_seconds",
+      "value": 8.106,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_symbol_year/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet/query=one_symbol_year/cache=cold",
+      "metric": "plan_seconds",
+      "value": 3.9546,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_symbol_year/cache=cold",
+      "metric": "action_seconds",
+      "value": 4.1514,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_symbol_year/cache=warm",
+      "metric": "read_seconds",
+      "value": 0.8207500000000001,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_symbol_year/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.4773677879790383,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_symbol_year/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet/query=one_symbol_year/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.19625,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_symbol_year/cache=warm",
+      "metric": "action_seconds",
+      "value": 0.6244999999999999,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_symbol_year",
+      "metric": "submit_seconds",
+      "value": 13.986930598999606,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_month/cache=cold",
+      "metric": "read_seconds",
+      "value": 10.2278,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_month/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet/query=one_month/cache=cold",
+      "metric": "plan_seconds",
+      "value": 3.9854,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_month/cache=cold",
+      "metric": "action_seconds",
+      "value": 6.2424,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_month/cache=warm",
+      "metric": "read_seconds",
+      "value": 1.89345,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_month/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.7337647068372805,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_month/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet/query=one_month/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.2211,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_month/cache=warm",
+      "metric": "action_seconds",
+      "value": 1.6723499999999998,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=one_month",
+      "metric": "submit_seconds",
+      "value": 18.521462823002366,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=full_scan_by_year/cache=cold",
+      "metric": "read_seconds",
+      "value": 8.6752,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=full_scan_by_year/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet/query=full_scan_by_year/cache=cold",
+      "metric": "plan_seconds",
+      "value": 3.7088,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=full_scan_by_year/cache=cold",
+      "metric": "action_seconds",
+      "value": 4.9664,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=full_scan_by_year/cache=warm",
+      "metric": "read_seconds",
+      "value": 1.3820000000000001,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=full_scan_by_year/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.4297795016051835,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=full_scan_by_year/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet/query=full_scan_by_year/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.23465,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=full_scan_by_year/cache=warm",
+      "metric": "action_seconds",
+      "value": 1.1474,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet/query=full_scan_by_year",
+      "metric": "submit_seconds",
+      "value": 15.940061294997577,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_symbol_year/cache=cold",
+      "metric": "read_seconds",
+      "value": 8.2574,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_symbol_year/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_symbol_year/cache=cold",
+      "metric": "plan_seconds",
+      "value": 3.8857,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_symbol_year/cache=cold",
+      "metric": "action_seconds",
+      "value": 4.3717,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_symbol_year/cache=warm",
+      "metric": "read_seconds",
+      "value": 0.8141499999999999,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_symbol_year/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.06526595590351829,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_symbol_year/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_symbol_year/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.2304,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_symbol_year/cache=warm",
+      "metric": "action_seconds",
+      "value": 0.58375,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_symbol_year",
+      "metric": "submit_seconds",
+      "value": 14.395378866000101,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_month/cache=cold",
+      "metric": "read_seconds",
+      "value": 8.5013,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_month/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_month/cache=cold",
+      "metric": "plan_seconds",
+      "value": 4.2243,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_month/cache=cold",
+      "metric": "action_seconds",
+      "value": 4.277,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_month/cache=warm",
+      "metric": "read_seconds",
+      "value": 2.3993499999999996,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_month/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 2.439589105771707,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_month/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_month/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.30079999999999996,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_month/cache=warm",
+      "metric": "action_seconds",
+      "value": 2.09855,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=one_month",
+      "metric": "submit_seconds",
+      "value": 17.543253923999146,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=full_scan_by_year/cache=cold",
+      "metric": "read_seconds",
+      "value": 8.6986,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=full_scan_by_year/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet_year_month/query=full_scan_by_year/cache=cold",
+      "metric": "plan_seconds",
+      "value": 3.8509,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=full_scan_by_year/cache=cold",
+      "metric": "action_seconds",
+      "value": 4.8477,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=full_scan_by_year/cache=warm",
+      "metric": "read_seconds",
+      "value": 1.0399,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=full_scan_by_year/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.14835100269293766,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=full_scan_by_year/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "format=parquet_year_month/query=full_scan_by_year/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.24395,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=full_scan_by_year/cache=warm",
+      "metric": "action_seconds",
+      "value": 0.7959499999999999,
+      "unit": "s"
+    },
+    {
+      "case": "format=parquet_year_month/query=full_scan_by_year",
+      "metric": "submit_seconds",
+      "value": 14.995069762997446,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_symbol_year/cache=cold",
+      "metric": "read_seconds",
+      "value": 8.7257,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_symbol_year/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=snappy/query=one_symbol_year/cache=cold",
+      "metric": "plan_seconds",
+      "value": 4.008,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_symbol_year/cache=cold",
+      "metric": "action_seconds",
+      "value": 4.7176,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_symbol_year/cache=warm",
+      "metric": "read_seconds",
+      "value": 0.7504500000000001,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_symbol_year/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.1675135964630931,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_symbol_year/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=snappy/query=one_symbol_year/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.18435,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_symbol_year/cache=warm",
+      "metric": "action_seconds",
+      "value": 0.56615,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_symbol_year",
+      "metric": "submit_seconds",
+      "value": 14.522506638997584,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_month/cache=cold",
+      "metric": "read_seconds",
+      "value": 8.7827,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_month/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=snappy/query=one_month/cache=cold",
+      "metric": "plan_seconds",
+      "value": 3.9718,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_month/cache=cold",
+      "metric": "action_seconds",
+      "value": 4.8109,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_month/cache=warm",
+      "metric": "read_seconds",
+      "value": 1.9442,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_month/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.6641146888904056,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_month/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=snappy/query=one_month/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.27045,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_month/cache=warm",
+      "metric": "action_seconds",
+      "value": 1.67375,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=one_month",
+      "metric": "submit_seconds",
+      "value": 16.94692751999537,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=full_scan_by_year/cache=cold",
+      "metric": "read_seconds",
+      "value": 8.8545,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=full_scan_by_year/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=snappy/query=full_scan_by_year/cache=cold",
+      "metric": "plan_seconds",
+      "value": 3.9061,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=full_scan_by_year/cache=cold",
+      "metric": "action_seconds",
+      "value": 4.9484,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=full_scan_by_year/cache=warm",
+      "metric": "read_seconds",
+      "value": 1.035,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=full_scan_by_year/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.09036824663564079,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=full_scan_by_year/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=snappy/query=full_scan_by_year/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.2127,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=full_scan_by_year/cache=warm",
+      "metric": "action_seconds",
+      "value": 0.8223,
+      "unit": "s"
+    },
+    {
+      "case": "codec=snappy/query=full_scan_by_year",
+      "metric": "submit_seconds",
+      "value": 15.60602845899848,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_symbol_year/cache=cold",
+      "metric": "read_seconds",
+      "value": 8.33,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_symbol_year/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=zstd/query=one_symbol_year/cache=cold",
+      "metric": "plan_seconds",
+      "value": 3.9327,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_symbol_year/cache=cold",
+      "metric": "action_seconds",
+      "value": 4.3974,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_symbol_year/cache=warm",
+      "metric": "read_seconds",
+      "value": 0.9567,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_symbol_year/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.09616652224137039,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_symbol_year/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=zstd/query=one_symbol_year/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.31225,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_symbol_year/cache=warm",
+      "metric": "action_seconds",
+      "value": 0.6444000000000001,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_symbol_year",
+      "metric": "submit_seconds",
+      "value": 14.688950966003176,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_month/cache=cold",
+      "metric": "read_seconds",
+      "value": 8.5663,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_month/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=zstd/query=one_month/cache=cold",
+      "metric": "plan_seconds",
+      "value": 4.2222,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_month/cache=cold",
+      "metric": "action_seconds",
+      "value": 4.344,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_month/cache=warm",
+      "metric": "read_seconds",
+      "value": 2.2241,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_month/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 2.17506045892982,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_month/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=zstd/query=one_month/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.6882,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_month/cache=warm",
+      "metric": "action_seconds",
+      "value": 1.536,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=one_month",
+      "metric": "submit_seconds",
+      "value": 17.38611410399608,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=full_scan_by_year/cache=cold",
+      "metric": "read_seconds",
+      "value": 8.9845,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=full_scan_by_year/cache=cold",
+      "metric": "n",
+      "value": 1.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=zstd/query=full_scan_by_year/cache=cold",
+      "metric": "plan_seconds",
+      "value": 4.1605,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=full_scan_by_year/cache=cold",
+      "metric": "action_seconds",
+      "value": 4.824,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=full_scan_by_year/cache=warm",
+      "metric": "read_seconds",
+      "value": 0.91665,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=full_scan_by_year/cache=warm",
+      "metric": "stdev_seconds",
+      "value": 0.03189051583151331,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=full_scan_by_year/cache=warm",
+      "metric": "n",
+      "value": 2.0,
+      "unit": "count"
+    },
+    {
+      "case": "codec=zstd/query=full_scan_by_year/cache=warm",
+      "metric": "plan_seconds",
+      "value": 0.2192,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=full_scan_by_year/cache=warm",
+      "metric": "action_seconds",
+      "value": 0.6975,
+      "unit": "s"
+    },
+    {
+      "case": "codec=zstd/query=full_scan_by_year",
+      "metric": "submit_seconds",
+      "value": 15.990508928000054,
+      "unit": "s"
+    }
+  ],
+  "notes": [
+    "bản sao trên HDFS tại /bench/storage/storage-20261220T060842Z (sẽ xoá vì --cleanup)"
+  ],
+  "details": {
+    "bench_dirs": {
+      "fmt_csv": {
+        "path": "/bench/storage/storage-20261220T060842Z/fmt_csv",
+        "files": 1,
+        "bytes": 984271921,
+        "all_files": 2,
+        "all_bytes": 984271921,
+        "space_consumed_bytes": 1968543842,
+        "dirs": 1
+      },
+      "fmt_parquet": {
+        "path": "/bench/storage/storage-20261220T060842Z/fmt_parquet",
+        "files": 1,
+        "bytes": 85788901,
+        "all_files": 2,
+        "all_bytes": 85788901,
+        "space_consumed_bytes": 171577802,
+        "dirs": 1
+      },
+      "fmt_parquet_year_month": {
+        "path": "/bench/storage/storage-20261220T060842Z/fmt_parquet_year_month",
+        "files": 12,
+        "bytes": 80528577,
+        "all_files": 13,
+        "all_bytes": 80528577,
+        "space_consumed_bytes": 161057154,
+        "dirs": 14
+      },
+      "codec_snappy": {
+        "path": "/bench/storage/storage-20261220T060842Z/codec_snappy",
+        "files": 12,
+        "bytes": 80528577,
+        "all_files": 13,
+        "all_bytes": 80528577,
+        "space_consumed_bytes": 161057154,
+        "dirs": 14
+      },
+      "codec_zstd": {
+        "path": "/bench/storage/storage-20261220T060842Z/codec_zstd",
+        "files": 12,
+        "bytes": 69662413,
+        "all_files": 13,
+        "all_bytes": 69662413,
+        "space_consumed_bytes": 139324826,
+        "dirs": 14
+      }
+    },
+    "samples": [
+      {
+        "group": "format=csv/query=one_symbol_year",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 9.0825,
+        "plan_seconds": 2.1446,
+        "action_seconds": 6.9379,
+        "matched_rows": 55566,
+        "submit_seconds": 18.912907345998974
+      },
+      {
+        "group": "format=csv/query=one_symbol_year",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 2.6712,
+        "plan_seconds": 0.0543,
+        "action_seconds": 2.6169,
+        "matched_rows": 55566,
+        "submit_seconds": 18.912907345998974
+      },
+      {
+        "group": "format=csv/query=one_symbol_year",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 2.5619,
+        "plan_seconds": 0.0563,
+        "action_seconds": 2.5056,
+        "matched_rows": 55566,
+        "submit_seconds": 18.912907345998974
+      },
+      {
+        "group": "format=csv/query=one_month",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 12.3409,
+        "plan_seconds": 2.5524,
+        "action_seconds": 9.7885,
+        "matched_rows": 719097,
+        "submit_seconds": 25.481304423003166
+      },
+      {
+        "group": "format=csv/query=one_month",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 4.5981,
+        "plan_seconds": 0.1436,
+        "action_seconds": 4.4545,
+        "matched_rows": 719097,
+        "submit_seconds": 25.481304423003166
+      },
+      {
+        "group": "format=csv/query=one_month",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 3.9363,
+        "plan_seconds": 0.0471,
+        "action_seconds": 3.8892,
+        "matched_rows": 719097,
+        "submit_seconds": 25.481304423003166
+      },
+      {
+        "group": "format=csv/query=full_scan_by_year",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 9.9688,
+        "plan_seconds": 2.1279,
+        "action_seconds": 7.8409,
+        "matched_rows": 8525056,
+        "submit_seconds": 20.597126984997885
+      },
+      {
+        "group": "format=csv/query=full_scan_by_year",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 2.9555,
+        "plan_seconds": 0.0796,
+        "action_seconds": 2.8759,
+        "matched_rows": 8525056,
+        "submit_seconds": 20.597126984997885
+      },
+      {
+        "group": "format=csv/query=full_scan_by_year",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 2.9387,
+        "plan_seconds": 0.1097,
+        "action_seconds": 2.829,
+        "matched_rows": 8525056,
+        "submit_seconds": 20.597126984997885
+      },
+      {
+        "group": "format=parquet/query=one_symbol_year",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 8.106,
+        "plan_seconds": 3.9546,
+        "action_seconds": 4.1514,
+        "matched_rows": 55566,
+        "submit_seconds": 13.986930598999606
+      },
+      {
+        "group": "format=parquet/query=one_symbol_year",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 1.1583,
+        "plan_seconds": 0.2396,
+        "action_seconds": 0.9187,
+        "matched_rows": 55566,
+        "submit_seconds": 13.986930598999606
+      },
+      {
+        "group": "format=parquet/query=one_symbol_year",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 0.4832,
+        "plan_seconds": 0.1529,
+        "action_seconds": 0.3303,
+        "matched_rows": 55566,
+        "submit_seconds": 13.986930598999606
+      },
+      {
+        "group": "format=parquet/query=one_month",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 10.2278,
+        "plan_seconds": 3.9854,
+        "action_seconds": 6.2424,
+        "matched_rows": 719097,
+        "submit_seconds": 18.521462823002366
+      },
+      {
+        "group": "format=parquet/query=one_month",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 1.3746,
+        "plan_seconds": 0.2428,
+        "action_seconds": 1.1318,
+        "matched_rows": 719097,
+        "submit_seconds": 18.521462823002366
+      },
+      {
+        "group": "format=parquet/query=one_month",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 2.4123,
+        "plan_seconds": 0.1994,
+        "action_seconds": 2.2129,
+        "matched_rows": 719097,
+        "submit_seconds": 18.521462823002366
+      },
+      {
+        "group": "format=parquet/query=full_scan_by_year",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 8.6752,
+        "plan_seconds": 3.7088,
+        "action_seconds": 4.9664,
+        "matched_rows": 8525056,
+        "submit_seconds": 15.940061294997577
+      },
+      {
+        "group": "format=parquet/query=full_scan_by_year",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 1.6859,
+        "plan_seconds": 0.2458,
+        "action_seconds": 1.4401,
+        "matched_rows": 8525056,
+        "submit_seconds": 15.940061294997577
+      },
+      {
+        "group": "format=parquet/query=full_scan_by_year",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 1.0781,
+        "plan_seconds": 0.2235,
+        "action_seconds": 0.8547,
+        "matched_rows": 8525056,
+        "submit_seconds": 15.940061294997577
+      },
+      {
+        "group": "format=parquet_year_month/query=one_symbol_year",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 8.2574,
+        "plan_seconds": 3.8857,
+        "action_seconds": 4.3717,
+        "matched_rows": 55566,
+        "submit_seconds": 14.395378866000101
+      },
+      {
+        "group": "format=parquet_year_month/query=one_symbol_year",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 0.8603,
+        "plan_seconds": 0.2724,
+        "action_seconds": 0.5879,
+        "matched_rows": 55566,
+        "submit_seconds": 14.395378866000101
+      },
+      {
+        "group": "format=parquet_year_month/query=one_symbol_year",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 0.768,
+        "plan_seconds": 0.1884,
+        "action_seconds": 0.5796,
+        "matched_rows": 55566,
+        "submit_seconds": 14.395378866000101
+      },
+      {
+        "group": "format=parquet_year_month/query=one_month",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 8.5013,
+        "plan_seconds": 4.2243,
+        "action_seconds": 4.277,
+        "matched_rows": 719097,
+        "submit_seconds": 17.543253923999146
+      },
+      {
+        "group": "format=parquet_year_month/query=one_month",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 4.1244,
+        "plan_seconds": 0.4261,
+        "action_seconds": 3.6984,
+        "matched_rows": 719097,
+        "submit_seconds": 17.543253923999146
+      },
+      {
+        "group": "format=parquet_year_month/query=one_month",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 0.6743,
+        "plan_seconds": 0.1755,
+        "action_seconds": 0.4987,
+        "matched_rows": 719097,
+        "submit_seconds": 17.543253923999146
+      },
+      {
+        "group": "format=parquet_year_month/query=full_scan_by_year",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 8.6986,
+        "plan_seconds": 3.8509,
+        "action_seconds": 4.8477,
+        "matched_rows": 8525056,
+        "submit_seconds": 14.995069762997446
+      },
+      {
+        "group": "format=parquet_year_month/query=full_scan_by_year",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 1.1448,
+        "plan_seconds": 0.2875,
+        "action_seconds": 0.8573,
+        "matched_rows": 8525056,
+        "submit_seconds": 14.995069762997446
+      },
+      {
+        "group": "format=parquet_year_month/query=full_scan_by_year",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 0.935,
+        "plan_seconds": 0.2004,
+        "action_seconds": 0.7346,
+        "matched_rows": 8525056,
+        "submit_seconds": 14.995069762997446
+      },
+      {
+        "group": "codec=snappy/query=one_symbol_year",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 8.7257,
+        "plan_seconds": 4.008,
+        "action_seconds": 4.7176,
+        "matched_rows": 55566,
+        "submit_seconds": 14.522506638997584
+      },
+      {
+        "group": "codec=snappy/query=one_symbol_year",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 0.8689,
+        "plan_seconds": 0.2026,
+        "action_seconds": 0.6663,
+        "matched_rows": 55566,
+        "submit_seconds": 14.522506638997584
+      },
+      {
+        "group": "codec=snappy/query=one_symbol_year",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 0.632,
+        "plan_seconds": 0.1661,
+        "action_seconds": 0.466,
+        "matched_rows": 55566,
+        "submit_seconds": 14.522506638997584
+      },
+      {
+        "group": "codec=snappy/query=one_month",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 8.7827,
+        "plan_seconds": 3.9718,
+        "action_seconds": 4.8109,
+        "matched_rows": 719097,
+        "submit_seconds": 16.94692751999537
+      },
+      {
+        "group": "codec=snappy/query=one_month",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 2.4138,
+        "plan_seconds": 0.3527,
+        "action_seconds": 2.0611,
+        "matched_rows": 719097,
+        "submit_seconds": 16.94692751999537
+      },
+      {
+        "group": "codec=snappy/query=one_month",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 1.4746,
+        "plan_seconds": 0.1882,
+        "action_seconds": 1.2864,
+        "matched_rows": 719097,
+        "submit_seconds": 16.94692751999537
+      },
+      {
+        "group": "codec=snappy/query=full_scan_by_year",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 8.8545,
+        "plan_seconds": 3.9061,
+        "action_seconds": 4.9484,
+        "matched_rows": 8525056,
+        "submit_seconds": 15.60602845899848
+      },
+      {
+        "group": "codec=snappy/query=full_scan_by_year",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 0.9711,
+        "plan_seconds": 0.2458,
+        "action_seconds": 0.7253,
+        "matched_rows": 8525056,
+        "submit_seconds": 15.60602845899848
+      },
+      {
+        "group": "codec=snappy/query=full_scan_by_year",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 1.0989,
+        "plan_seconds": 0.1796,
+        "action_seconds": 0.9193,
+        "matched_rows": 8525056,
+        "submit_seconds": 15.60602845899848
+      },
+      {
+        "group": "codec=zstd/query=one_symbol_year",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 8.33,
+        "plan_seconds": 3.9327,
+        "action_seconds": 4.3974,
+        "matched_rows": 55566,
+        "submit_seconds": 14.688950966003176
+      },
+      {
+        "group": "codec=zstd/query=one_symbol_year",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 0.8887,
+        "plan_seconds": 0.3103,
+        "action_seconds": 0.5784,
+        "matched_rows": 55566,
+        "submit_seconds": 14.688950966003176
+      },
+      {
+        "group": "codec=zstd/query=one_symbol_year",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 1.0247,
+        "plan_seconds": 0.3142,
+        "action_seconds": 0.7104,
+        "matched_rows": 55566,
+        "submit_seconds": 14.688950966003176
+      },
+      {
+        "group": "codec=zstd/query=one_month",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 8.5663,
+        "plan_seconds": 4.2222,
+        "action_seconds": 4.344,
+        "matched_rows": 719097,
+        "submit_seconds": 17.38611410399608
+      },
+      {
+        "group": "codec=zstd/query=one_month",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 3.7621,
+        "plan_seconds": 1.1968,
+        "action_seconds": 2.5654,
+        "matched_rows": 719097,
+        "submit_seconds": 17.38611410399608
+      },
+      {
+        "group": "codec=zstd/query=one_month",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 0.6861,
+        "plan_seconds": 0.1796,
+        "action_seconds": 0.5066,
+        "matched_rows": 719097,
+        "submit_seconds": 17.38611410399608
+      },
+      {
+        "group": "codec=zstd/query=full_scan_by_year",
+        "round": 0,
+        "iter": 0,
+        "cache": "cold",
+        "dropped": true,
+        "read_seconds": 8.9845,
+        "plan_seconds": 4.1605,
+        "action_seconds": 4.824,
+        "matched_rows": 8525056,
+        "submit_seconds": 15.990508928000054
+      },
+      {
+        "group": "codec=zstd/query=full_scan_by_year",
+        "round": 0,
+        "iter": 1,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 0.9392,
+        "plan_seconds": 0.2414,
+        "action_seconds": 0.6978,
+        "matched_rows": 8525056,
+        "submit_seconds": 15.990508928000054
+      },
+      {
+        "group": "codec=zstd/query=full_scan_by_year",
+        "round": 0,
+        "iter": 2,
+        "cache": "warm",
+        "dropped": true,
+        "read_seconds": 0.8941,
+        "plan_seconds": 0.197,
+        "action_seconds": 0.6972,
+        "matched_rows": 8525056,
+        "submit_seconds": 15.990508928000054
+      }
+    ],
+    "spark": {
+      "kind": "spark",
+      "app_id": "app-20261220060856-0002",
+      "executors": 3,
+      "conf": {
+        "spark.executor.memory": "3g",
+        "spark.executor.cores": "2",
+        "spark.driver.memory": "1400m",
+        "spark.sql.shuffle.partitions": "12",
+        "spark.sql.adaptive.enabled": null,
+        "spark.sql.adaptive.coalescePartitions.enabled": null,
+        "spark.sql.files.maxPartitionBytes": null,
+        "spark.sql.files.openCostInBytes": null,
+        "spark.sql.parquet.compression.codec": null
+      }
+    },
+    "source_partitions": [
+      "2023-09",
+      "2023-10",
+      "2023-11",
+      "2023-12",
+      "2024-01",
+      "2024-02",
+      "2024-03",
+      "2024-04",
+      "2024-05",
+      "2024-06",
+      "2024-07",
+      "2024-08",
+      "2024-09",
+      "2024-10",
+      "2024-11",
+      "2024-12",
+      "2025-01",
+      "2025-02",
+      "2025-03",
+      "2025-04",
+      "2025-05",
+      "2025-06",
+      "2025-07",
+      "2025-08",
+      "2025-09",
+      "2025-10",
+      "2025-11",
+      "2025-12",
+      "2026-01",
+      "2026-02",
+      "2026-03",
+      "2026-04",
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11"
+    ],
+    "build": [
+      {
+        "kind": "source",
+        "path": "/data/clean/intraday_1m",
+        "rows": 8525056,
+        "count_seconds": 3.557,
+        "lock_waited_s": 0.605,
+        "stats": {
+          "path": "/data/clean/intraday_1m",
+          "files": 39,
+          "bytes": 351548816,
+          "all_files": 40,
+          "all_bytes": 351563481,
+          "space_consumed_bytes": 703126962,
+          "dirs": 44
+        }
+      },
+      {
+        "kind": "variant",
+        "variant": "fmt_csv",
+        "format": "csv",
+        "codec": "none",
+        "partition_by": [],
+        "target_files": 1,
+        "rows": 8525056,
+        "write_seconds": 30.831,
+        "stats": {
+          "path": "/bench/storage/storage-20261220T060842Z/fmt_csv",
+          "files": 1,
+          "bytes": 984271921,
+          "all_files": 2,
+          "all_bytes": 984271921,
+          "space_consumed_bytes": 1968543842,
+          "dirs": 1
+        }
+      },
+      {
+        "kind": "variant",
+        "variant": "fmt_parquet",
+        "format": "parquet",
+        "codec": "snappy",
+        "partition_by": [],
+        "target_files": 1,
+        "rows": 8525056,
+        "write_seconds": 19.611,
+        "stats": {
+          "path": "/bench/storage/storage-20261220T060842Z/fmt_parquet",
+          "files": 1,
+          "bytes": 85788901,
+          "all_files": 2,
+          "all_bytes": 85788901,
+          "space_consumed_bytes": 171577802,
+          "dirs": 1
+        }
+      },
+      {
+        "kind": "variant",
+        "variant": "fmt_parquet_year_month",
+        "format": "parquet",
+        "codec": "snappy",
+        "partition_by": [
+          "year",
+          "month"
+        ],
+        "target_files": null,
+        "rows": 8525056,
+        "write_seconds": 9.257,
+        "stats": {
+          "path": "/bench/storage/storage-20261220T060842Z/fmt_parquet_year_month",
+          "files": 12,
+          "bytes": 80528577,
+          "all_files": 13,
+          "all_bytes": 80528577,
+          "space_consumed_bytes": 161057154,
+          "dirs": 14
+        }
+      },
+      {
+        "kind": "variant",
+        "variant": "codec_snappy",
+        "format": "parquet",
+        "codec": "snappy",
+        "partition_by": [
+          "year",
+          "month"
+        ],
+        "target_files": null,
+        "rows": 8525056,
+        "write_seconds": 5.918,
+        "stats": {
+          "path": "/bench/storage/storage-20261220T060842Z/codec_snappy",
+          "files": 12,
+          "bytes": 80528577,
+          "all_files": 13,
+          "all_bytes": 80528577,
+          "space_consumed_bytes": 161057154,
+          "dirs": 14
+        }
+      },
+      {
+        "kind": "variant",
+        "variant": "codec_zstd",
+        "format": "parquet",
+        "codec": "zstd",
+        "partition_by": [
+          "year",
+          "month"
+        ],
+        "target_files": null,
+        "rows": 8525056,
+        "write_seconds": 5.482,
+        "stats": {
+          "path": "/bench/storage/storage-20261220T060842Z/codec_zstd",
+          "files": 12,
+          "bytes": 69662413,
+          "all_files": 13,
+          "all_bytes": 69662413,
+          "space_consumed_bytes": 139324826,
+          "dirs": 14
+        }
+      },
+      {
+        "kind": "spark",
+        "app_id": "app-20261220060856-0002",
+        "executors": 3,
+        "conf": {
+          "spark.executor.memory": "3g",
+          "spark.executor.cores": "2",
+          "spark.driver.memory": "1400m",
+          "spark.sql.shuffle.partitions": "12",
+          "spark.sql.adaptive.enabled": null,
+          "spark.sql.adaptive.coalescePartitions.enabled": null,
+          "spark.sql.files.maxPartitionBytes": null,
+          "spark.sql.files.openCostInBytes": null,
+          "spark.sql.parquet.compression.codec": null
+        }
+      }
+    ],
+    "cleanup": {
+      "enabled": true,
+      "hdfs": [
+        "/bench/storage/storage-20261220T060842Z"
+      ],
+      "topics": [],
+      "driver_tmp": [],
+      "errors": []
+    }
+  }
+}
