@@ -34,6 +34,7 @@ python benchmarks/summary/run.py --results-dir benchmarks/results \
 | `summary_fault_consumer.png` | số bản ghi gửi/ghi/mất/trùng; thời gian dừng và bắt kịp |
 | `summary_dq.png` | run DQ mới nhất mỗi loại: kiểm tra có ngưỡng (đạt/không đạt) tách khỏi kiểm tra chỉ đo/tham khảo |
 | `summary_dq_history.png` | số kiểm tra có ngưỡng đạt/không đạt qua 30 lần chạy gần nhất |
+| `summary_dq_history_20261129.png` | bản cũ (17 lượt DQ tới 29/11/2026, trước `make clean-all` ngày 30/11); giữ lại vì HDFS chỉ còn 1 lượt, không vẽ lại được |
 | `summary_ml.png` | accuracy, F1-macro, AUC của logreg/majority/persistence theo kịch bản, tập validation và test (run ML mới nhất) |
 | `summary_ml_guard.png` | số vi phạm của bộ kiểm rò rỉ theo kịch bản (cùng run_id với ML) |
 | `summary_<run_ts>.json` | manifest: mỗi PNG lấy từ file/run_id nào, có phải chạy thử không; mục bị bỏ qua và lý do |
@@ -46,3 +47,21 @@ Thiếu bộ benchmark hoặc bảng curated thì không lỗi: mục đó đư�
 - `summary_plots.py`: vẽ bằng matplotlib (backend Agg).
 - `run.py`: CLI, đọc dữ liệu, ghi manifest.
 - Test: `tests/unit/test_bench_summary.py`.
+
+## Xuất số DQ/ML gốc ra CSV (`export_curated.py`)
+
+Chỉ đọc. Ghi `dq_report_<YYYYMMDD>`, `ml_results_<run_id>`, `ml_leakage_guard_<run_id>` (`.csv` và
+`.json`, cùng thứ tự dòng) vào `benchmarks/results/`, để số trong báo cáo có file nguồn trong repo.
+
+```bash
+make bench-export-curated                                  # đọc /data/curated qua WebHDFS
+make bench-export-curated EXPORT_ARGS="--run-id ml-20261130T163149-116db1"
+python benchmarks/summary/export_curated.py --curated-dir ~/backups/stocklake-<ngày>/curated
+```
+
+- Tên file DQ theo ngày UTC của `run_ts` mới nhất; ML theo `run_id` khi bảng chỉ có một lượt
+  (nhiều lượt thì theo ngày, hoặc lọc bằng `--run-id`).
+- Thiếu bảng hay bảng rỗng: bỏ qua, ghi trong `skipped` của dòng JSON in ra; thoát mã 1 khi không
+  ghi được file nào.
+- Chạy TRƯỚC `make bench-summary` nếu muốn cùng lượt DQ/ML; `bench-summary` vẽ lại
+  `summary_dq_history.png` chỉ với các lượt còn trên HDFS.

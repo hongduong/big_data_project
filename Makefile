@@ -63,7 +63,8 @@ endif
         verify-replay etl-clean etl-clean-ref dq-intraday e2e-sample produce-intraday produce-intraday-stop \
         ingest-macro ingest-foreign-flow ingest-profile \
         rss-once stream-news-once dq dq-tables counts curated market-sql ml \
-        bench-storage bench-scaleout bench-streaming bench-fault bench-fault-consumer bench-summary
+        bench-storage bench-scaleout bench-streaming bench-fault bench-fault-consumer bench-summary \
+        bench-export-curated
 
 help:
 	@echo "Targets:"
@@ -108,6 +109,7 @@ help:
 	@echo "                     benchmark trial run -> benchmarks/results/ (see benchmarks/<suite>/README.md;"
 	@echo "                     bench-fault stops and restarts one DataNode and one Spark worker)"
 	@echo "  bench-summary [BENCH_ARGS=]  PNG charts (benchmarks, DQ, ML) -> benchmarks/results/"
+	@echo "  bench-export-curated [EXPORT_ARGS=]  curated dq_report, ml_results, ml_leakage_guard -> benchmarks/results/*.csv|json (read-only)"
 	@echo "  dq-intraday [DQ_ARGS=]   intraday_1m checks (day coverage, minute vs daily volume)"
 	@echo "  e2e-sample         whole sample pipeline in order; fails if any step fails"
 	@echo "  clean-all CONFIRM=yes   down + DELETE ALL VOLUMES (HDFS, Kafka, collector state)"
@@ -409,6 +411,11 @@ bench-summary:
 	@$(COMPOSE) run --rm --no-deps -T -v "$(CURDIR)/benchmarks:/work/benchmarks" \
 	  dashboard python /work/benchmarks/summary/run.py --results-dir /work/benchmarks/results \
 	  $(BENCH_ARGS)
+
+# Read-only: curated dq_report / ml_results / ml_leakage_guard -> benchmarks/results/*.csv|json.
+bench-export-curated:
+	@$(COMPOSE) run --rm --no-deps -T -v "$(CURDIR)/benchmarks:/work/benchmarks" \
+	  dashboard python /work/benchmarks/summary/export_curated.py $(EXPORT_ARGS)
 
 counts:
 	@echo "== row counts per table"
