@@ -72,7 +72,7 @@ def test_count_raw_intraday_prices_co_by_source(tmp_path, monkeypatch):
         df = spark.createDataFrame(
             data, "symbol string, bar_ts timestamp, source string, trade_date date"
         )
-        path = str(tmp_path / "raw" / "intraday_prices")
+        path = (tmp_path / "raw" / "intraday_prices").as_uri()  # file://, không theo fs mặc định
         df.write.partitionBy("trade_date").parquet(path)
 
         from stocklake.contracts.schemas import RAW_INTRADAY_PRICES
