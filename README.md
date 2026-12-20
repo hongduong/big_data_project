@@ -28,6 +28,7 @@ HDFS /data/raw ─► Spark ETL ─► /data/clean ─► Spark (SQL, DQ, MLlib)
 | Bảo mật: hiện trạng, rủi ro, cách bật, giới hạn 1 PC | [docs/bao_mat.md](docs/bao_mat.md) |
 | Hình kiến trúc và hình triển khai (1 PC, 12 container) | [docs/figures/kien_truc.svg](docs/figures/kien_truc.svg), [docs/figures/trien_khai.svg](docs/figures/trien_khai.svg) |
 | Từ điển dữ liệu 3 lớp | [docs/data_dictionary.md](docs/data_dictionary.md) |
+| Mẫu dữ liệu thô (3.3MB) kèm nguồn và đường dẫn HDFS gốc | [data_sample/README.md](data_sample/README.md) |
 | Cách chạy từng bộ benchmark | `benchmarks/<bộ>/README.md` |
 
 Lệnh ngắn nhất để kiểm cụm trên PC (cần `.env`, xem hướng dẫn):
@@ -48,6 +49,7 @@ make build && make up && make health && make e2e-sample
 | `benchmarks/` | Orchestrator chạy trên host, kết quả và biểu đồ trong `benchmarks/results/` |
 | `conf/`, `docker/` | Cấu hình Hadoop, Spark, Kafka, ứng dụng; Dockerfile của 3 image |
 | `tests/unit/` | Test đơn vị (gồm test đánh dấu `spark`) |
+| `data_sample/` | Vài file raw lấy từ HDFS để xem dữ liệu không cần cụm |
 
 ## Unit test trên máy bất kỳ
 
