@@ -7,6 +7,10 @@
 2. Đọc nguội / nóng: mỗi (bộ dữ liệu, truy vấn) = xoá page cache (`common.drop_caches`) rồi MỘT
    spark-submit mới chạy truy vấn 1 lần (cold) + `--repeats` lần (warm) trong cùng session.
 3. Raw nhiều file nhỏ so với clean đã gộp: `daily_ohlcv`, `foreign_flow`.
+4. Định dạng (section `format`): CSV, Parquet không phân vùng, Parquet `year/month`.
+5. Codec Parquet (section `codec`): snappy với zstd, cùng phân vùng `year/month`.
+Bốn và năm dựng bản sao từ `clean/intraday_1m` dưới `/bench/storage/<run_id>/` như (1), đo cùng 3
+truy vấn, số dòng khớp so chéo với mọi bản sao khác.
 
 Mặc định không xoá gì trên HDFS: `/bench/storage/<run_id>/` để nguyên, đường dẫn + dung lượng
 ghi trong kết quả. Thêm `--cleanup` để xoá đúng thư mục đó sau khi đã ghi kết quả (chỉ khi lần
@@ -38,7 +42,10 @@ LAYOUT_LABEL = {"by_year": "year", "by_year_symbol": "year_symbol"}
 QUERIES = ("one_symbol_year", "one_month", "full_scan_by_year")
 PAIR_TABLES = ("daily_ohlcv", "foreign_flow")
 PAIR_QUERY = "count_avg_by_year"
-SECTIONS = ("partition", "rawclean")
+SECTIONS = ("partition", "rawclean", "format", "codec")
+DEFAULT_SECTIONS = ("partition", "rawclean")
+FORMATS = ("csv", "parquet", "parquet_year_month")
+CODECS = ("snappy", "zstd")
 DEFAULT_SYMBOL = "FPT"
 _PART_RE = re.compile(r"year=(\d{4})/month=(\d{1,2})(?:/|$)")
 
@@ -181,6 +188,33 @@ def stats_rows(case: str, stats: dict[str, Any], rows_count: int | None = None) 
     return out
 
 
+def variant_name(section: str, value: str) -> str:
+    """Tên thư mục bản sao (= `job_storage.VARIANTS`): csv -> fmt_csv, zstd -> codec_zstd."""
+    return f"fmt_{value}" if section == "format" else f"codec_{value}"
+
+
+def variant_case(variant: str) -> str:
+    """fmt_parquet_year_month -> format=parquet_year_month; codec_zstd -> codec=zstd."""
+    if variant.startswith("fmt_"):
+        return f"format={variant[4:]}"
+    if variant.startswith("codec_"):
+        return f"codec={variant[6:]}"
+    raise ValueError(f"bản sao lạ: {variant}")
+
+
+def variant_format(variant: str) -> str:
+    return "csv" if variant == "fmt_csv" else "parquet"
+
+
+def selected_variants(sections: list[str], formats: list[str], codecs: list[str]) -> list[str]:
+    out = []
+    if "format" in sections:
+        out += [variant_name("format", f) for f in formats]
+    if "codec" in sections:
+        out += [variant_name("codec", c) for c in codecs]
+    return out
+
+
 def build_rows(build_lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Rows của bước dựng bản sao: nguồn (partition=year_month) + từng bản sao."""
     rows = []
@@ -198,18 +232,25 @@ def build_rows(build_lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
             rows += stats_rows(case, x.get("stats", {}), x.get("rows"))
             if x.get("stats", {}).get("dirs") is not None:
                 rows.append(common.row(case, "dirs", x["stats"]["dirs"], "count"))
+        elif x.get("kind") == "variant":
+            case = variant_case(x["variant"])
+            rows.append(common.row(case, "write_seconds", x["write_seconds"], "s"))
+            rows += stats_rows(case, x.get("stats", {}), x.get("rows"))
+            if x.get("stats", {}).get("dirs") is not None:
+                rows.append(common.row(case, "dirs", x["stats"]["dirs"], "count"))
     return rows
 
 
 def result_mismatches(samples: list[dict[str, Any]]) -> list[str]:
-    """Kiểm tra chéo: cùng truy vấn trên hai cách phân vùng phải khớp số dòng đầu vào."""
+    """Kiểm tra chéo: cùng truy vấn trên mọi bản sao nến phút (phân vùng, định dạng, codec) phải
+    khớp số dòng đầu vào. Nhóm raw/clean (`table=...`) là bảng khác nên không so."""
     by_query: dict[str, set[Any]] = defaultdict(set)
     for s in samples:
-        if s["group"].startswith("partition=") and s.get("matched_rows") is not None:
+        if not s["group"].startswith("table=") and s.get("matched_rows") is not None:
             query = s["group"].split("/query=", 1)[-1]
             by_query[query].add(s["matched_rows"])
     return [
-        f"{q}: số dòng khớp khác nhau giữa các phân vùng {sorted(v)}"
+        f"{q}: số dòng khớp khác nhau giữa các bản sao {sorted(v)}"
         for q, v in sorted(by_query.items())
         if len(v) > 1
     ]
@@ -236,6 +277,7 @@ def run_query(
     *,
     path: str | None = None,
     stats: bool = False,
+    fmt: str = "parquet",
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Xoá cache + một spark-submit mới cho đúng một truy vấn. Trả (samples, parsed)."""
     dropped = common.drop_caches()
@@ -244,7 +286,7 @@ def run_query(
     args = ["query", "--dataset", dataset, "--query", query, "--repeats", str(a.repeats)]
     args += ["--symbol", a.symbol, "--year", str(a.year), "--month", str(a.month)]
     if path:
-        args += ["--path", path]
+        args += ["--path", path, "--format", fmt]
     if stats:
         args.append("--stats")
     lines, secs, _ = common.spark_submit(JOB, args, conf=conf, timeout=a.timeout)
@@ -276,10 +318,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--sections",
         nargs="+",
         choices=SECTIONS,
-        default=list(SECTIONS),
-        help="partition: year vs year/symbol; rawclean: raw vs clean",
+        default=list(DEFAULT_SECTIONS),
+        help="partition: year vs year/symbol; rawclean: raw vs clean; format: CSV / Parquet / "
+        "Parquet year/month; codec: snappy vs zstd (mặc định: partition rawclean)",
     )
     p.add_argument("--layouts", nargs="+", choices=LAYOUTS, default=list(LAYOUTS))
+    p.add_argument("--formats", nargs="+", choices=FORMATS, default=list(FORMATS))
+    p.add_argument("--codecs", nargs="+", choices=CODECS, default=list(CODECS))
     p.add_argument("--queries", nargs="+", choices=QUERIES, default=list(QUERIES))
     p.add_argument(
         "--symbols", nargs="*", help="chỉ chép các mã này vào bản sao (mặc định: tất cả)"
@@ -326,6 +371,7 @@ def main(argv: list[str] | None = None) -> int:
     details: dict[str, Any] = {"bench_dirs": {}, "samples": samples, "spark": None}
     config: dict[str, Any] = {
         "sections": a.sections, "layouts": a.layouts, "queries": a.queries,
+        "variants": selected_variants(a.sections, a.formats, a.codecs),
         "copy_symbols": a.symbols or "all", "copy_years": a.years or "all",
         "repeats_warm": a.repeats, "rounds": a.rounds, "spark_submit_conf": conf,
         "bench_root": out_root, "source": SOURCE_PATH,
@@ -346,25 +392,28 @@ def main(argv: list[str] | None = None) -> int:
         config.update({"query_symbol": a.symbol, "query_year": a.year, "query_month": a.month})
         common.log(f"truy vấn: mã {a.symbol}, năm {a.year}, tháng {a.month}")
 
-        if "partition" in a.sections:
-            common.log(f"dựng bản sao {a.layouts} vào {out_root}")
-            args = ["build", "--out", out_root, "--layouts", *a.layouts]
+        layouts = a.layouts if "partition" in a.sections else []
+        variants = config["variants"]
+        if layouts or variants:
+            common.log(f"dựng bản sao {layouts + variants} vào {out_root}")
+            args = ["build", "--out", out_root, "--layouts", *layouts, "--variants", *variants]
             if a.symbols:
                 args += ["--symbols", *a.symbols]
             if a.years:
                 args += ["--years", *map(str, a.years)]
             lines, secs, _ = common.spark_submit(JOB, args, conf=conf, timeout=a.timeout)
-            if not any(x.get("kind") == "build" for x in lines):
+            if not any(x.get("kind") in ("build", "variant") for x in lines):
                 raise RuntimeError("job build không in kết quả")
             details["build"] = lines
             details["spark"] = next((x for x in lines if x.get("kind") == "spark"), None)
             rows += build_rows(lines)
             rows.append(common.row("build", "submit_seconds", secs, "s"))
             for x in lines:
-                if x.get("kind") == "build":
-                    details["bench_dirs"][x["layout"]] = x["stats"]
+                if x.get("kind") in ("build", "variant"):
+                    name = x.get("layout") or x["variant"]
+                    details["bench_dirs"][name] = x["stats"]
                     common.log(
-                        f"  {x['layout']}: ghi {x['write_seconds']:.1f}s, "
+                        f"  {name}: ghi {x['write_seconds']:.1f}s, "
                         f"{x['stats']['files']} file, {x['stats']['bytes'] / 1e6:.1f} MB"
                     )
             notes.append(
@@ -382,6 +431,14 @@ def main(argv: list[str] | None = None) -> int:
                             a, conf, group, "copy", query, r, path=f"{out_root}/{layout}"
                         )
                         samples += ss
+            for variant in variants:
+                for query in a.queries:
+                    group = f"{variant_case(variant)}/query={query}"
+                    ss, _ = run_query(
+                        a, conf, group, "copy", query, r,
+                        path=f"{out_root}/{variant}", fmt=variant_format(variant),
+                    )  # fmt: skip
+                    samples += ss
             if "rawclean" in a.sections:
                 for table in PAIR_TABLES:
                     for layer in ("raw", "clean"):

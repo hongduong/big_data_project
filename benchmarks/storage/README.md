@@ -2,7 +2,7 @@
 
 Chủ: Hùng Dương.
 
-Đo: kích thước và thời gian đọc (cold/warm) theo cách phân vùng (year vs year/symbol), trước/sau compaction (raw vs clean), số file và dung lượng. Ghi kèm tag image, cấu hình Spark.
+Đo: kích thước và thời gian đọc (cold/warm) theo cách phân vùng (year vs year/symbol), trước/sau compaction (raw vs clean), theo định dạng (CSV / Parquet / Parquet year/month) và theo codec Parquet (snappy / zstd); số file và dung lượng. Ghi kèm tag image, cấu hình Spark.
 
 ## Cách chạy
 
@@ -12,12 +12,17 @@ Trên PC (host), từ thư mục repo, cụm đang `make health` OK:
 python3 benchmarks/storage/run.py                         # chạy thử (trial), toàn bộ dữ liệu
 python3 benchmarks/storage/run.py --symbols FPT VNM HPG --years 2025 --repeats 1   # thử nhanh
 python3 benchmarks/storage/run.py --official --rounds 3   # số đo chính thức
+# định dạng + codec (V1, V2): thử nhanh 1 năm rồi dọn; chính thức qua make
+python3 benchmarks/storage/run.py --sections format codec --years 2025 --repeats 1 --cleanup
+make bench-storage BENCH_ARGS="--official --cleanup --sections format codec --rounds 3"
 ```
 
 | Tham số | Mặc định | Ý nghĩa |
 |---|---|---|
 | `--trial` / `--official` | trial | trial ghi `"trial": true` vào config (không lẫn với số chính thức) |
-| `--sections` | `partition rawclean` | `partition`: year vs year/symbol; `rawclean`: raw vs clean |
+| `--sections` | `partition rawclean` | `partition`: year vs year/symbol; `rawclean`: raw vs clean; `format`: CSV / Parquet / Parquet year/month; `codec`: snappy vs zstd |
+| `--formats` | `csv parquet parquet_year_month` | bản sao của section `format` |
+| `--codecs` | `snappy zstd` | bản sao của section `codec` |
 | `--layouts` | `by_year by_year_symbol` | bản sao cần dựng và đo |
 | `--queries` | cả 3 | `one_symbol_year`, `one_month`, `full_scan_by_year` |
 | `--symbols`, `--years` | tất cả | thu hẹp tập dữ liệu CHÉP vào bản sao (raw/clean luôn đọc toàn bộ) |
@@ -41,6 +46,17 @@ Mã thoát khác 0 nếu có lỗi; kết quả phần đã đo vẫn được g
 2. **Đọc nguội / nóng.** Mỗi (bộ dữ liệu, truy vấn) = `common.drop_caches()` rồi MỘT spark-submit mới; trong session đó truy vấn chạy 1 lần (cold) + `--repeats` lần (warm). Mỗi lần dựng lại DataFrame, đo bằng `perf_counter()` quanh (tạo DataFrame: liệt kê file + suy schema) + `collect()` kết quả tổng hợp; `plan_seconds` và `action_seconds` là hai phần đó. Thời gian khởi động JVM không tính vào `read_seconds`, ghi riêng ở `submit_seconds` (cả lệnh spark-submit). Không xoá được cache thì vẫn đo, case ghi `cache=cold_nodrop` và có ghi chú.
 3. **Raw nhiều file nhỏ so với clean đã gộp**: `raw/daily_ohlcv` vs `clean/daily_ohlcv`, `raw/foreign_flow` vs `clean/foreign_flow`, cùng truy vấn `count_avg_by_year` (đếm dòng + trung bình `close` / `net_val` theo năm), cold/warm như trên. Raw đọc như job etl (`basePath`, `mergeSchema`, `pathGlobFilter=*.parquet`); clean giữ khoá đọc `clean.<bảng>` (raw không có khoá). Số file/dung lượng lấy sau các lần đo ở vòng đầu.
 
+4. **Định dạng** (section `format`): cùng job `build` ghi thêm (`--variants`) vào `/bench/storage/<run_id>/fmt_csv`, `fmt_parquet`, `fmt_parquet_year_month`. Mọi bản giữ đủ cột của `clean/intraday_1m` cùng `year`, `month` (int).
+   - CSV: không nén, có dòng tiêu đề; đọc lại bằng schema cho sẵn (`csv_schema`, từ contract), không suy kiểu.
+   - CSV và Parquet không phân vùng: cùng số file = ceil(số dòng / 10 triệu), `repartitionByRange` theo (year, symbol, bar_ts) để file Parquet có min/max gọn (lọc theo mã/năm bỏ được row group).
+   - Parquet `year/month`: một file mỗi tháng, sắp theo symbol, bar_ts, như bảng clean.
+   Số file đếm theo đuôi `.csv` / `.parquet`. Đo cùng 3 truy vấn, cold/warm như (2).
+5. **Codec** (section `codec`): Parquet `year/month` ghi với `compression=snappy` (`codec_snappy`) và `zstd` (`codec_zstd`); còn lại như (4).
+
+Số dòng khớp của cùng truy vấn được so chéo giữa MỌI bản sao nến phút (phân vùng, định dạng, codec); lệch thì ghi `notes`.
+
+Dung lượng: bản CSV lớn hơn Parquet nhiều lần và nhân replication 2 trên HDFS. Trước lượt chính thức kiểm `df -h` trên PC và `hdfs dfs -du -s -h /data/clean/intraday_1m`; thiếu chỗ thì dùng `--years`.
+
 Thứ tự: dựng bản sao một lần, rồi mỗi vòng chạy lần lượt mọi case (vòng ngoài là `--rounds` để nhiễu phân tán đều).
 
 ## Kết quả
@@ -53,6 +69,8 @@ Thứ tự: dựng bản sao một lần, rồi mỗi vòng chạy lần lượt
 | `partition=year`, `partition=year_symbol` | `write_seconds`, `rows`, `files`, `bytes`, `avg_file_bytes`, `space_consumed_bytes`, `dirs` |
 | `partition=<p>/query=<q>/cache=cold\|cold_nodrop\|warm` | `read_seconds` (trung vị), `stdev_seconds` (khi n ≥ 2), `n`, `plan_seconds`, `action_seconds` |
 | `partition=<p>/query=<q>` | `submit_seconds` |
+| `format=csv\|parquet\|parquet_year_month`, `codec=snappy\|zstd` | `write_seconds`, `rows`, `files`, `bytes`, `avg_file_bytes`, `space_consumed_bytes`, `dirs` |
+| `format=<f>/query=<q>/cache=...`, `codec=<c>/query=<q>/cache=...` | như dòng `partition=` ở trên |
 | `table=<t>/layer=raw\|clean` | `files`, `bytes`, `avg_file_bytes`, `space_consumed_bytes` |
 | `table=<t>/layer=<l>/query=count_avg_by_year/cache=...` | như trên |
 | `build` | `submit_seconds` |

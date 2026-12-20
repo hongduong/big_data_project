@@ -229,3 +229,101 @@ def test_job_parse_args():
     b = job.parse_args(["build", "--out", "/bench/storage/r"])
     assert b.layouts == ["by_year", "by_year_symbol"]
     assert set(job.LAYOUTS) == set(run.LAYOUTS)
+
+
+# ---------------------------------------------------------------- section format / codec (V1, V2)
+
+
+def test_selected_variants_va_ten_case():
+    assert run.selected_variants(["partition"], list(run.FORMATS), list(run.CODECS)) == []
+    v = run.selected_variants(["format", "codec"], list(run.FORMATS), list(run.CODECS))
+    assert v == [
+        "fmt_csv", "fmt_parquet", "fmt_parquet_year_month", "codec_snappy", "codec_zstd",
+    ]  # fmt: skip
+    assert set(v) == set(job.VARIANTS)
+    assert [run.variant_case(x) for x in v] == [
+        "format=csv", "format=parquet", "format=parquet_year_month", "codec=snappy", "codec=zstd",
+    ]  # fmt: skip
+    assert run.variant_format("fmt_csv") == "csv"
+    assert {run.variant_format(x) for x in v if x != "fmt_csv"} == {"parquet"}
+    assert all(job.VARIANTS[x][0] == run.variant_format(x) for x in v)
+    with pytest.raises(ValueError):
+        run.variant_case("by_year")
+
+
+def test_job_variants_dinh_dang_codec_phan_vung():
+    assert job.VARIANTS["fmt_csv"] == ("csv", (), None)
+    assert job.VARIANTS["fmt_parquet"][1] == ()
+    assert job.VARIANTS["fmt_parquet_year_month"][1] == ("year", "month")
+    assert job.VARIANTS["codec_snappy"][2] == "snappy"
+    assert job.VARIANTS["codec_zstd"] == ("parquet", ("year", "month"), "zstd")
+
+
+def test_unpartitioned_files():
+    assert job.unpartitioned_files(0) == 1
+    assert job.unpartitioned_files(10_000_000) == 1
+    assert job.unpartitioned_files(10_000_001) == 2
+    assert job.unpartitioned_files(26_921_142) == 3
+
+
+def test_build_rows_variant():
+    lines = [
+        {"kind": "variant", "variant": "fmt_csv", "format": "csv", "rows": 1000,
+         "write_seconds": 90.0, "stats": {"files": 3, "bytes": 2_400_000_000,
+                                          "space_consumed_bytes": 4_800_000_000, "dirs": 1}},
+        {"kind": "variant", "variant": "codec_zstd", "format": "parquet", "rows": 1000,
+         "write_seconds": 40.0, "stats": {"files": 39, "bytes": 250_000_000, "dirs": 43}},
+    ]  # fmt: skip
+    rows = run.build_rows(lines)
+    assert _by(rows, "format=csv", "write_seconds") == 90.0
+    assert _by(rows, "format=csv", "files") == 3
+    assert _by(rows, "format=csv", "bytes") == 2_400_000_000
+    assert _by(rows, "format=csv", "rows") == 1000
+    assert _by(rows, "codec=zstd", "bytes") == 250_000_000
+    assert _by(rows, "codec=zstd", "dirs") == 43
+
+
+def test_query_rows_format_cold_warm():
+    g = "format=csv/query=one_month"
+    samples = run.sample_from_run(g, 0, True, 30.0, run.parse_query_lines(_job_lines([9, 5, 4])))
+    rows = run.query_rows(samples)
+    assert _by(rows, f"{g}/cache=cold", "read_seconds") == 9
+    assert _by(rows, f"{g}/cache=warm", "read_seconds") == 4.5
+
+
+def test_result_mismatches_so_cheo_moi_ban_sao_tru_rawclean():
+    def s(group, matched):
+        return run.sample_from_run(
+            group, 0, True, 1.0, run.parse_query_lines(_job_lines([1], matched=matched))
+        )
+
+    ok = s("partition=year/query=one_month", 10) + s("format=csv/query=one_month", 10)
+    ok += s("codec=zstd/query=one_month", 10) + s("table=daily_ohlcv/layer=raw/query=x", 99)
+    ok += s("table=daily_ohlcv/layer=clean/query=x", 98)
+    assert run.result_mismatches(ok) == []
+    bad = ok + s("format=parquet/query=one_month", 11)
+    assert len(run.result_mismatches(bad)) == 1
+
+
+def test_parse_args_format_codec():
+    a = run.parse_args(["--sections", "format", "codec", "--years", "2025", "--cleanup"])
+    assert a.sections == ["format", "codec"] and a.formats == list(run.FORMATS)
+    assert a.codecs == ["snappy", "zstd"] and a.cleanup
+    b = run.parse_args(["--sections", "codec", "--codecs", "zstd"])
+    assert run.selected_variants(b.sections, b.formats, b.codecs) == ["codec_zstd"]
+    with pytest.raises(SystemExit):
+        run.parse_args(["--formats", "orc"])
+
+
+def test_job_parse_args_variants_va_format():
+    b = job.parse_args(
+        ["build", "--out", "/bench/storage/r", "--layouts", "--variants", "fmt_csv", "codec_zstd"]
+    )
+    assert b.layouts == [] and b.variants == ["fmt_csv", "codec_zstd"]
+    assert job.parse_args(["build", "--out", "/bench/storage/r"]).variants == []
+    q = job.parse_args(["query", "--dataset", "copy", "--path", "/bench/x", "--query",
+                        "one_month", "--format", "csv"])  # fmt: skip
+    assert q.format == "csv"
+    assert job.parse_args(["query", "--dataset", "copy", "--query", "one_month"]).format == (
+        "parquet"
+    )

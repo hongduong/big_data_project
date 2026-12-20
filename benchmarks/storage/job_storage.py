@@ -4,7 +4,9 @@ Hai lệnh con, mỗi lệnh chỉ in các dòng JSON (`{"kind": ...}`) ra stdou
 
 - `build`: đọc `clean/intraday_1m` (giữ khoá đọc `clean.intraday_1m`), dựng các bản sao phân
   vùng `year` và `year/symbol` vào `<out>/by_year`, `<out>/by_year_symbol` (CHỈ dưới `/bench/`,
-  không bao giờ ghi vào `/data`), đo thời gian ghi, số file, dung lượng.
+  không bao giờ ghi vào `/data`), đo thời gian ghi, số file, dung lượng. `--variants` dựng thêm
+  bản sao theo định dạng (CSV, Parquet không phân vùng, Parquet `year/month`) và theo codec
+  Parquet (snappy, zstd) vào `<out>/<variant>`, cũng chỉ dưới `/bench/`.
 - `query`: chạy MỘT truy vấn trên MỘT bộ dữ liệu `1 + repeats` lần trong cùng session; lần đầu
   là "cold" (orchestrator vừa xoá page cache và đây là JVM mới), các lần sau là "warm". Mỗi lần
   tạo lại DataFrame (liệt kê file + suy schema tính vào thời gian), đo bằng `perf_counter()`
@@ -32,6 +34,20 @@ BENCH_PREFIX = "/bench/"
 # để thứ tự Spark yêu cầu khi ghi phân vùng (các cột phân vùng) là tiền tố, không chèn sort thêm.
 LAYOUTS = {"by_year": ("year",), "by_year_symbol": ("year", "symbol")}
 SORT_COLS = ("year", "symbol", "bar_ts")
+# Bản sao theo định dạng / codec (V1, V2): tên thư mục -> (định dạng, cột phân vùng, codec).
+# Mọi bản giữ cả cột year, month (int) như bảng clean; CSV không nén, có dòng tiêu đề.
+VARIANTS = {
+    "fmt_csv": ("csv", (), None),
+    "fmt_parquet": ("parquet", (), "snappy"),
+    "fmt_parquet_year_month": ("parquet", ("year", "month"), "snappy"),
+    "codec_snappy": ("parquet", ("year", "month"), "snappy"),
+    "codec_zstd": ("parquet", ("year", "month"), "zstd"),
+}
+FORMATS = ("parquet", "csv")
+# Bản không phân vùng: số file = ceil(số dòng / ROWS_PER_FILE), ~10 triệu dòng (~128MB Parquet
+# snappy với nến phút); cùng số file cho CSV và Parquet để chỉ khác định dạng.
+ROWS_PER_FILE = 10_000_000
+EXTENSIONS = {"parquet": (".parquet",), "csv": (".csv",)}
 QUERIES = ("one_symbol_year", "one_month", "full_scan_by_year", "count_avg_by_year")
 # Bộ dữ liệu của truy vấn: copy = bản sao benchmark; còn lại là bảng thật trong /data (chỉ đọc).
 DATASETS = (
@@ -96,9 +112,36 @@ def spark_info(spark: Any) -> dict[str, Any]:
     return {"kind": "spark", "app_id": sc.applicationId, "executors": executors, "conf": conf}
 
 
-def path_stats(spark: Any, path: str) -> dict[str, Any]:
-    """Số file Parquet + dung lượng (đệ quy, bỏ file ẩn `_*`/`.*` và file tạm), kèm tóm tắt
-    ContentSummary của HDFS (mọi file, dung lượng chiếm thật gồm replication)."""
+def unpartitioned_files(rows: int, rows_per_file: int = ROWS_PER_FILE) -> int:
+    """Số file của bản sao không phân vùng (ít nhất 1)."""
+    return max(1, -(-int(rows) // int(rows_per_file)))
+
+
+def csv_schema() -> Any:
+    """Schema đọc bản CSV: cột của contract `clean.intraday_1m` rồi year, month (int).
+
+    Cùng thứ tự với lúc ghi (`variant_columns`), để đọc CSV không phải suy kiểu.
+    """
+    from pyspark.sql.types import IntegerType, StructField, StructType
+
+    from stocklake.contracts.convert import to_spark
+    from stocklake.contracts.schemas import CLEAN_INTRADAY_1M
+
+    base = to_spark(CLEAN_INTRADAY_1M)
+    return StructType(
+        [*base.fields, StructField("year", IntegerType()), StructField("month", IntegerType())]
+    )
+
+
+def variant_columns() -> list[str]:
+    from stocklake.contracts.schemas import CLEAN_INTRADAY_1M
+
+    return [c.name for c in CLEAN_INTRADAY_1M.columns] + ["year", "month"]
+
+
+def path_stats(spark: Any, path: str, exts: tuple[str, ...] = (".parquet",)) -> dict[str, Any]:
+    """Số file dữ liệu (đuôi `exts`) + dung lượng (đệ quy, bỏ file ẩn `_*`/`.*` và file tạm), kèm
+    tóm tắt ContentSummary của HDFS (mọi file, dung lượng chiếm thật gồm replication)."""
     jvm = spark._jvm
     p = jvm.org.apache.hadoop.fs.Path(path)
     fs = p.getFileSystem(spark._jsc.hadoopConfiguration())
@@ -108,7 +151,7 @@ def path_stats(spark: Any, path: str) -> dict[str, Any]:
     while it.hasNext():
         st = it.next()
         name = st.getPath().getName()
-        if name.endswith(".parquet") and not name.startswith(("_", ".")):
+        if name.endswith(exts) and not name.startswith(("_", ".")):
             files += 1
             size += int(st.getLen())
     return {
@@ -136,14 +179,19 @@ def read_lock(spark: Any, table: str | None) -> Iterator[float]:
         yield float(getattr(handle, "waited_s", 0.0) or 0.0)
 
 
-def load(spark: Any, dataset: str, path: str | None) -> Any:
-    """DataFrame của bộ dữ liệu. Raw đọc đúng như job etl (basePath, mergeSchema, chỉ *.parquet)."""
+def load(spark: Any, dataset: str, path: str | None, fmt: str = "parquet") -> Any:
+    """DataFrame của bộ dữ liệu. Raw đọc đúng như job etl (basePath, mergeSchema, chỉ *.parquet).
+
+    Bản sao CSV đọc với schema cho sẵn (`csv_schema`) và dòng tiêu đề, không suy kiểu.
+    """
     from stocklake.contracts import table_path
 
     lt = dataset_table(dataset)
     if lt is None:
         if not path:
             raise ValueError("--dataset copy cần --path")
+        if fmt == "csv":
+            return spark.read.schema(csv_schema()).option("header", "true").csv(path)
         return spark.read.option("basePath", path).parquet(path)
     root = table_path(*lt)
     reader = spark.read.option("basePath", root)
@@ -192,12 +240,14 @@ def cmd_build(spark: Any, a: argparse.Namespace) -> None:
     out_root = check_bench_path(a.out)
     src = table_path("clean", "intraday_1m")
     with read_lock(spark, "intraday_1m") as waited:
-        df = spark.read.option("basePath", src).parquet(src)
+        full = spark.read.option("basePath", src).parquet(src)
         if a.years:
-            df = df.filter(F.col("year").isin([int(y) for y in a.years]))
+            full = full.filter(F.col("year").isin([int(y) for y in a.years]))
         if a.symbols:
-            df = df.filter(F.col("symbol").isin(list(a.symbols)))
-        df = df.drop("month")
+            full = full.filter(F.col("symbol").isin(list(a.symbols)))
+        full = full.withColumn("year", F.col("year").cast("int"))
+        full = full.withColumn("month", F.col("month").cast("int")).select(*variant_columns())
+        df = full.drop("month")
         t0 = time.perf_counter()
         rows = df.count()
         emit({
@@ -228,7 +278,45 @@ def cmd_build(spark: Any, a: argparse.Namespace) -> None:
                 "write_seconds": round(secs, 3),
                 "stats": path_stats(spark, out),
             })  # fmt: skip
+        for variant in a.variants:
+            emit(write_variant(full, f"{out_root}/{variant}", variant, rows, spark))
     emit(spark_info(spark))  # cuối job: executor đã đăng ký đủ
+
+
+def write_variant(full: Any, out: str, variant: str, rows: int, spark: Any) -> dict[str, Any]:
+    """Ghi một bản sao định dạng/codec, trả dòng JSON `variant` (thời gian ghi, file, dung lượng).
+
+    Không phân vùng: `repartitionByRange` theo (year, symbol, bar_ts) để file có min/max gọn.
+    Phân vùng year/month: một file mỗi tháng, sắp theo symbol, bar_ts như bảng clean.
+    """
+    fmt, cols, codec = VARIANTS[variant]
+    out = check_bench_path(out)
+    if cols:
+        data = full.repartition(*cols).sortWithinPartitions(*cols, "symbol", "bar_ts")
+        n_files = None
+    else:
+        n_files = unpartitioned_files(rows)
+        data = full.repartitionByRange(n_files, *SORT_COLS).sortWithinPartitions(*SORT_COLS)
+    w = data.write.mode("errorifexists")
+    if cols:
+        w = w.partitionBy(*cols)
+    t0 = time.perf_counter()
+    if fmt == "csv":
+        w.option("header", "true").csv(out)
+    else:
+        w.option("compression", codec).parquet(out)
+    secs = time.perf_counter() - t0
+    return {
+        "kind": "variant",
+        "variant": variant,
+        "format": fmt,
+        "codec": codec or "none",
+        "partition_by": list(cols),
+        "target_files": n_files,
+        "rows": rows,
+        "write_seconds": round(secs, 3),
+        "stats": path_stats(spark, out, EXTENSIONS[fmt]),
+    }
 
 
 def cmd_query(spark: Any, a: argparse.Namespace) -> None:
@@ -240,7 +328,7 @@ def cmd_query(spark: Any, a: argparse.Namespace) -> None:
     with read_lock(spark, lock_table) as waited:
         for i in range(1 + a.repeats):
             t0 = time.perf_counter()
-            q = build_query(load(spark, a.dataset, a.path), a.query, a, value_col)
+            q = build_query(load(spark, a.dataset, a.path, a.format), a.query, a, value_col)
             t1 = time.perf_counter()
             res = q.collect()
             t2 = time.perf_counter()
@@ -258,7 +346,8 @@ def cmd_query(spark: Any, a: argparse.Namespace) -> None:
         from stocklake.contracts import table_path
 
         path = a.path if lt is None else table_path(*lt)
-        emit({"kind": "stats", "lock_waited_s": round(lock_waited, 3), **path_stats(spark, path)})
+        st = path_stats(spark, path, EXTENSIONS[a.format])
+        emit({"kind": "stats", "lock_waited_s": round(lock_waited, 3), **st})
     else:
         emit({"kind": "stats", "lock_waited_s": round(lock_waited, 3)})
     emit(spark_info(spark))
@@ -270,12 +359,26 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sub = p.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build", help="dựng bản sao phân vùng year và year/symbol dưới /bench")
     b.add_argument("--out", required=True, help="thư mục gốc, vd /bench/storage/<run_id>")
-    b.add_argument("--layouts", nargs="+", choices=sorted(LAYOUTS), default=list(LAYOUTS))
+    b.add_argument(
+        "--layouts",
+        nargs="*",
+        choices=sorted(LAYOUTS),
+        default=list(LAYOUTS),
+        help="bản sao year, year/symbol (cờ không kèm giá trị: không dựng bản nào)",
+    )
+    b.add_argument(
+        "--variants",
+        nargs="*",
+        choices=list(VARIANTS),
+        default=[],
+        help="bản sao định dạng/codec (mặc định: không)",
+    )
     b.add_argument("--symbols", nargs="*", help="chỉ chép các mã này (mặc định: tất cả)")
     b.add_argument("--years", nargs="*", type=int, help="chỉ chép các năm này (mặc định: tất cả)")
     q = sub.add_parser("query", help="chạy một truy vấn 1 + repeats lần trong cùng session")
     q.add_argument("--dataset", choices=DATASETS, required=True)
     q.add_argument("--path", help="thư mục bản sao (với --dataset copy)")
+    q.add_argument("--format", choices=FORMATS, default="parquet", help="định dạng bản sao")
     q.add_argument("--query", choices=QUERIES, required=True)
     q.add_argument("--symbol", default="FPT")
     q.add_argument("--year", type=int, default=0)
