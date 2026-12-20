@@ -1,6 +1,6 @@
 # Lịch chạy pipeline ngày của stocklake (V6) trên PC chung, user dave.
 # Cài (chỉ khi nhóm đã duyệt):  crontab -l 2>/dev/null | cat - conf/cron/stocklake.cron | crontab -
-# Gỡ:  crontab -l | grep -v 'stocklake-daily' | crontab -
+# Gỡ:  crontab -l | grep -vxFf conf/cron/stocklake.cron | crontab -
 # 18:00 giờ VN, thứ 2–6 (sau giờ đóng cửa; script tự từ chối nếu rơi vào 8:45–15:15).
 # Log do script ghi: ~/logs/cron/daily_<YYYYmmdd_HHMMSS>.log; stdout/stderr của cron bỏ đi.
 # Cụm phải đang chạy (make up); lượt chạy khi cụm tắt sẽ dừng ở bước health (mã khác 0, có log).

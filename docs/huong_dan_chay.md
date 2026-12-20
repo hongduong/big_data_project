@@ -147,7 +147,7 @@ gần nhất (`--days N`), 1 request/giây mỗi nguồn, khoảng 15 phút cho 
 
 ```bash
 crontab -l 2>/dev/null | cat - conf/cron/stocklake.cron | crontab -   # cài
-crontab -l | grep -v 'stocklake-daily' | crontab -                    # gỡ
+crontab -l | grep -vxFf conf/cron/stocklake.cron | crontab -                    # gỡ
 ```
 
 ## 6. Benchmark
