@@ -72,6 +72,10 @@ def test_scan_results(b, tmp_path):
     (tmp_path / "storage_x.json").write_text(json.dumps(_doc("storage", "x", [])), "utf-8")
     (tmp_path / "hong.json").write_text("{không phải json", encoding="utf-8")
     (tmp_path / "khac.json").write_text(json.dumps({"a": 1}), encoding="utf-8")  # không có rows
+    # bản xuất curated (V7): có rows nhưng không có suite -> không phải kết quả benchmark
+    (tmp_path / "ml_results_ml-x.json").write_text(
+        json.dumps({"table": "curated.ml_results", "rows": [{"run_id": "ml-x"}]}), encoding="utf-8"
+    )
     (tmp_path / "streaming_s-1.csv").write_text("suite\n", encoding="utf-8")
     heads = b.scan_results(tmp_path)
     ok = [h for h in heads if "error" not in h]

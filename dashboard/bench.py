@@ -94,7 +94,9 @@ def scan_results(directory: Path) -> list[dict[str, Any]]:
                 }
             )
             continue
-        if not isinstance(doc, dict) or "rows" not in doc:
+        # Chỉ file kết quả benchmark (có suite + rows); bỏ manifest summary_*, bản xuất curated
+        # (dq_report_*, ml_results_*: có rows nhưng không có suite), data_profile_*.
+        if not isinstance(doc, dict) or "rows" not in doc or "suite" not in doc:
             continue
         out.append(result_header(doc, str(p)))
     out.sort(key=lambda h: h["run_ts"], reverse=True)
