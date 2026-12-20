@@ -1,0 +1,1071 @@
+{
+ "table": "curated.dq_report",
+ "run_ids": [
+  "dq-intraday-20261130T163048-c598c2",
+  "dq-tables-20261130T162942-e461cb"
+ ],
+ "columns": [
+  "run_id",
+  "table_name",
+  "check_name",
+  "metric_value",
+  "threshold",
+  "passed",
+  "run_ts"
+ ],
+ "rows": [
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_close_days_compared",
+   "metric_value": 300270.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_close_days_off",
+   "metric_value": 4382.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_close_symbols_fixed_ratio_run",
+   "metric_value": 4.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_close_symbols_fixed_ratio_run_10",
+   "metric_value": 4.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_close_symbols_fixed_ratio_run_20",
+   "metric_value": 4.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_close_symbols_fixed_ratio_run_60",
+   "metric_value": 4.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_close_symbols_fixed_ratio_run_unexplained",
+   "metric_value": 0.0,
+   "threshold": 0.0,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_day_coverage_ratio",
+   "metric_value": 0.9993462130515246,
+   "threshold": 0.998,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_day_coverage_ratio__all_data",
+   "metric_value": 0.9987759365083589,
+   "threshold": 0.998,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_days_daily_volume_after_last_bar",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_days_missing",
+   "metric_value": 189.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_days_missing__all_data",
+   "metric_value": 368.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_days_outside_calendar",
+   "metric_value": 0.0,
+   "threshold": 0.0,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_low_bar_day_share",
+   "metric_value": 0.5940961453256535,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_low_bar_day_share__all_data",
+   "metric_value": 0.6026509474806008,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_low_bar_days",
+   "metric_value": 171632.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_low_bar_days__all_data",
+   "metric_value": 180958.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_symbol_coverage_ratio_min",
+   "metric_value": 0.990358126721763,
+   "threshold": 0.98,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_symbol_coverage_ratio_min__all_data",
+   "metric_value": 0.965,
+   "threshold": 0.98,
+   "passed": false,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_thin_day_share",
+   "metric_value": 0.0005919085068675233,
+   "threshold": 0.01,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_thin_day_share__all_data",
+   "metric_value": 0.0006294335098411429,
+   "threshold": 0.01,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_thin_days",
+   "metric_value": 171.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_thin_days__all_data",
+   "metric_value": 189.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_volume_abs_diff_p95",
+   "metric_value": 0.0012365553947906345,
+   "threshold": 0.01,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_volume_abs_diff_p95_raw",
+   "metric_value": 0.01098901098901099,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_volume_days_minute_gt_daily",
+   "metric_value": 0.0,
+   "threshold": 0.0,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_volume_days_minute_gt_daily__all_data",
+   "metric_value": 47.0,
+   "threshold": 0.0,
+   "passed": false,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_volume_days_no_daily",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-intraday-20261130T163048-c598c2",
+   "table_name": "intraday_1m",
+   "check_name": "intraday_volume_match_ratio",
+   "metric_value": 0.9985579644986179,
+   "threshold": 0.99,
+   "passed": true,
+   "run_ts": "2026-11-30 16:30:48.379505"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "company_profile",
+   "check_name": "company_profile_duplicate_key_groups",
+   "metric_value": 0.0,
+   "threshold": 0.0,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "company_profile",
+   "check_name": "company_profile_empty_names",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "company_profile",
+   "check_name": "company_profile_listed_date_in_future",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "company_profile",
+   "check_name": "company_profile_null_rate_company_name",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "company_profile",
+   "check_name": "company_profile_null_rate_exchange",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "company_profile",
+   "check_name": "company_profile_null_rate_icb_code",
+   "metric_value": 0.0048543689320388345,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "company_profile",
+   "check_name": "company_profile_null_rate_listed_date",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "company_profile",
+   "check_name": "company_profile_rows",
+   "metric_value": 412.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "company_profile",
+   "check_name": "company_profile_symbols_in_daily_not_in_profile",
+   "metric_value": 1.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "company_profile",
+   "check_name": "company_profile_symbols_in_profile_not_in_daily",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_duplicate_key_groups",
+   "metric_value": 0.0,
+   "threshold": 0.0,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_high_lt_low",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_high_lt_max_open_close",
+   "metric_value": 676.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_low_gt_min_open_close",
+   "metric_value": 643.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_negative_volume",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_non_positive_price",
+   "metric_value": 0.0,
+   "threshold": 0.0,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_non_trading_day_rows",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_null_ohlc",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_null_volume",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_session_coverage_ratio",
+   "metric_value": 0.9933668104769314,
+   "threshold": 0.99,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_sessions_expected",
+   "metric_value": 1060425.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_sessions_missing",
+   "metric_value": 7034.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_symbol_coverage_ratio_min",
+   "metric_value": 0.656934306569343,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_symbols_coverage_lt_95pct",
+   "metric_value": 14.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_symbols_coverage_lt_99pct",
+   "metric_value": 60.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_symbols_first_bar_after_listed_gt_10d",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_symbols_from_2015",
+   "metric_value": 257.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_symbols_total",
+   "metric_value": 414.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_ohlcv_weekend_rows",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_price_jumps_gt_10pct",
+   "metric_value": 2630.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_price_jumps_gt_10pct_unexplained",
+   "metric_value": 2630.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_price_jumps_gt_20pct",
+   "metric_value": 88.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_price_jumps_gt_7_5pct",
+   "metric_value": 4955.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_price_known_steps_found",
+   "metric_value": 4.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_price_returns_compared",
+   "metric_value": 1050006.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_price_symbols_jump_gt_10pct",
+   "metric_value": 92.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "daily_ohlcv",
+   "check_name": "daily_price_vnindex_jumps_gt_5pct",
+   "metric_value": 13.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_days_in_daily_not_in_flow",
+   "metric_value": 478.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_days_in_flow_not_in_daily",
+   "metric_value": 6478.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_duplicate_key_groups",
+   "metric_value": 0.0,
+   "threshold": 0.0,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_negative_value",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_negative_volume",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_net_val_mismatch",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_net_vol_mismatch",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_non_trading_day_rows",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_null_values",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_room_left_negative",
+   "metric_value": 990.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_session_coverage_ratio",
+   "metric_value": 0.9992273897894258,
+   "threshold": 0.99,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_sessions_expected",
+   "metric_value": 792120.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_sessions_missing",
+   "metric_value": 612.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_symbol_coverage_ratio_min",
+   "metric_value": 0.9755854509217738,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_symbols_coverage_lt_95pct",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_symbols_coverage_lt_99pct",
+   "metric_value": 8.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_symbols_total",
+   "metric_value": 413.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "foreign_flow",
+   "check_name": "foreign_flow_weekend_rows",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "macro_daily",
+   "check_name": "macro_daily_duplicate_key_groups",
+   "metric_value": 0.0,
+   "threshold": 0.0,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "macro_daily",
+   "check_name": "macro_daily_future_dates",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "macro_daily",
+   "check_name": "macro_daily_max_gap_days_max",
+   "metric_value": 6.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "macro_daily",
+   "check_name": "macro_daily_non_finite_values",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "macro_daily",
+   "check_name": "macro_daily_non_positive_values",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "macro_daily",
+   "check_name": "macro_daily_null_values",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "macro_daily",
+   "check_name": "macro_daily_series_missing_expected",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "macro_daily",
+   "check_name": "macro_daily_series_total",
+   "metric_value": 10.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "macro_daily",
+   "check_name": "macro_daily_staleness_days_max",
+   "metric_value": 3.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "macro_daily",
+   "check_name": "macro_daily_weekdays_missing_total",
+   "metric_value": 945.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_close_rel_diff_max",
+   "metric_value": 0.06854216123052914,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_close_rel_diff_p50",
+   "metric_value": 1.3184766698759454e-05,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_close_rel_diff_p95",
+   "metric_value": 0.0020625465376024055,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_close_rel_diff_share_le_0_1pct",
+   "metric_value": 0.9316447191615157,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_close_rel_diff_share_le_1pct",
+   "metric_value": 0.9932545014780972,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_days_only_vci",
+   "metric_value": 36.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_days_only_vndirect",
+   "metric_value": 151.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_pairs_compared",
+   "metric_value": 74420.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_return_diff_gt_1pp_days",
+   "metric_value": 30.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_return_diff_p95",
+   "metric_value": 9.891650390989043e-05,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_return_diff_share_le_0_1pp",
+   "metric_value": 0.9984137226434371,
+   "threshold": 0.99,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_symbols_compared",
+   "metric_value": 32.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_symbols_constant_ratio_run",
+   "metric_value": 6.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_volume_exact_share",
+   "metric_value": 0.6574039236764311,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_volume_rel_diff_p95",
+   "metric_value": 0.0018745947725054178,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "cross_source_volume_within_1pct_share",
+   "metric_value": 0.9981187852727761,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "raw.daily_ohlcv",
+   "check_name": "raw_daily_ohlcv_duplicate_key_groups",
+   "metric_value": 0.0,
+   "threshold": 0.0,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "trading_calendar",
+   "check_name": "trading_calendar_days",
+   "metric_value": 4348.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "trading_calendar",
+   "check_name": "trading_calendar_duplicate_key_groups",
+   "metric_value": 0.0,
+   "threshold": 0.0,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "trading_calendar",
+   "check_name": "trading_calendar_last_trading_day_lag_days",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "trading_calendar",
+   "check_name": "trading_calendar_trading_days",
+   "metric_value": 2972.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "trading_calendar",
+   "check_name": "trading_calendar_trading_days_without_vnindex",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  },
+  {
+   "run_id": "dq-tables-20261130T162942-e461cb",
+   "table_name": "trading_calendar",
+   "check_name": "trading_calendar_vnindex_days_not_trading",
+   "metric_value": 0.0,
+   "threshold": null,
+   "passed": true,
+   "run_ts": "2026-11-30 16:29:42.515404"
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+run_id,scenario,rule,rows_checked,violations,rows_using_unavailable,rows_using_unavailable_macro_vol,rows_using_unavailable_sp500,expected_violations,run_ts
+ml-20261130T163149-116db1,clean,feature_available_at <= trade_date 15:30 Asia/Ho_Chi_Minh,943344,0,,,,False,2026-11-30T16:31:49.993281
+ml-20261130T163149-116db1,leak_global_scaling,feature_available_at <= trade_date 15:30 Asia/Ho_Chi_Minh,943344,0,,,,False,2026-11-30T16:31:49.993281
+ml-20261130T163149-116db1,leak_random_split,feature_available_at <= trade_date 15:30 Asia/Ho_Chi_Minh,943344,0,,,,False,2026-11-30T16:31:49.993281
+ml-20261130T163149-116db1,leak_same_day_macro,"greatest(feature_available_at, macro_avail_same_day, sp500_avail_same_day) <= t 15:30 VN",943344,942371,942371,938240,914177,True,2026-11-30T16:31:49.993281
