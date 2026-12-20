@@ -636,7 +636,7 @@ Dữ liệu mẫu: 10 mã, 1 năm nến ngày, 5 ngày nến phút.
 **Xong khi:**
 - `make clean-all && make up && make e2e-sample` chạy được trên PC sạch.
 - `benchmarks/results/` có CSV/JSON và biểu đồ cho cả 5 bộ.
-- Từ 21/12 không thêm tính năng.
+- Từ 21/12 không thêm tính năng. Đã mở lại phạm vi theo quyết định 22 (20/12/2026).
 
 Báo cáo và slide do các thành viên viết; kế hoạch này chỉ cung cấp số liệu và biểu đồ.
 
@@ -862,6 +862,13 @@ Nhánh `main` giữ nguyên, không nhận file nào từ bước này.
     - Nhật ký `_spark_metadata` lưu đường dẫn TUYỆT ĐỐI của file lúc ghi. Đầu ra đã chuyển vào `_restored/<id>` không đọc được bằng Spark như một sink (FileNotFound trỏ về chỗ cũ). Vì vậy `read_stream_table` đọc gốc bảng bằng Spark, còn mỗi `_restored/<id>` thì tự đọc nhật ký của nó (`sink_log_relpaths`: file `.compact` mới nhất và các batch sau đó, áp add/delete), lấy phần `k=v/.../part-*` ghép vào chỗ mới. File không có trong nhật ký vẫn bị bỏ qua. Chỉ đọc nhật ký, không sửa. Thiết kế ban đầu bỏ sót điểm này; lượt `make e2e-sample` đầu tiên ngày 01/12 lỗi ở bước clean nến phút. Đã sửa, và test chuyển hẳn thư mục (không chép) để bắt ca này.
     - Kết quả trên PC ngày 01/12/2026 (theo duyệt): chuyển `raw/intraday_prices` (516 file, 29,5MB) và `raw/market_news` (6 file) vào `_restored/20261130`, xoá `/checkpoints/intraday_to_raw`. Trước đó guard đã chặn cả hai job trên cụm thật (mã 2, không ghi dòng nào). `make e2e-sample` lần 1 lỗi ở bước clean như trên; sửa xong lần 2 qua (295 giây, 0 lỗi 429/403, replay 11.276/11.276). `make test` 978 qua, 16 bỏ qua. `make counts`: 18/19 bảng khớp số sau khôi phục; raw `intraday_prices` +45.104 = 4 lượt replay × 11.276 còn trong Kafka (2 lượt ngày 30/11, 2 lượt ngày 01/12), vì checkpoint đã xoá nên sink đọc topic từ đầu. Phần `_restored` giữ đủ 1.003.246 dòng.
     - Rủi ro: khôi phục hai lần sinh hai thư mục chồng dữ liệu (clean khử trùng theo khoá, nhưng số dòng raw cộng đôi); `hdfs dfs -put` vào đích đã có sẽ lồng thêm một cấp, nên kiểm `hdfs dfs -test -e` trước.
+
+22. **Mở lại phạm vi sau mốc "từ 21/12 không thêm tính năng" (20/12/2026).**
+    - Mốc ở Lát 4 (mục 6) bỏ. Nhóm làm thêm các việc V1–V15 trong `ViecHoanThien_Nhom17.md` (lập 20/12/2026, dựa trên bản kiểm `KiemTra_DoAn_Nhom17.md` ngày 19/12/2026) tới hết 29/12/2026, rồi chuyển sang báo cáo.
+    - Lý do: bản kiểm chỉ ra lỗ hổng ở phần lưu trữ (B3: chưa so CSV / Parquet / Parquet phân vùng, chưa so snappy với zstd) và phần realtime (producer giá phút chưa chạy phiên thật). Đây là trọng tâm của đề tài nên ưu tiên hơn mốc đóng băng.
+    - Bắt buộc: V1, V2 (bench định dạng và codec, chỉ ghi dưới `/bench/`), V3 (biểu đồ), V14 (tài liệu), V15 (kiểm tra cuối). Nên làm: V4 (producer realtime 1–2 phiên thật), V5 (đếm raw streaming theo nguồn), V6 (cron), V7 (số DQ/ML gốc vào repo), V8 (dọn compaction), V10 (thống kê dữ liệu), V11 (hình kiến trúc), V13 (tài liệu bảo mật). Tuỳ chọn: V9, V12.
+    - Phân vùng `year/symbol`: không sửa code; báo cáo ghi chọn `year`/`year/month` là điểm cộng, kèm số đo `storage-20261130T123038Z`.
+    - Giữ nguyên: ngưỡng DQ; quyết định 21 (không xoá hay tạo mới `/checkpoints/intraday_to_raw`); benchmark chỉ ghi `/bench/` và topic `bench-*`; không chạy `make clean-all`; không chạy `make e2e-sample` trong các ngày chạy V4; giới hạn 1 request/giây mỗi nguồn.
 
 ### Việc còn mở và rủi ro (30/11/2026)
 
