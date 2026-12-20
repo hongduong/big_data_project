@@ -94,11 +94,16 @@ def show_storage():
     for section, title in (
         ("partition", "Đọc nguội / nóng theo cách phân vùng (trung vị read_seconds)"),
         ("rawclean", "Raw nhiều file nhỏ vs clean đã gộp (trung vị read_seconds)"),
+        ("format", "CSV / Parquet / Parquet year/month (trung vị read_seconds)"),
+        ("codec", "Codec Parquet snappy vs zstd (trung vị read_seconds)"),
     ):
         s = r[r["section"] == section]
         if s.empty:
             continue
         st.subheader(title)
+        png = bench.storage_png(results_dir, section)
+        if png is not None:
+            st.image(str(png), caption=f"{png.name} (make bench-summary, lượt chính thức mới nhất)")
         st.altair_chart(
             alt.Chart(s)
             .mark_bar()

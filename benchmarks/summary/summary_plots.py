@@ -234,6 +234,107 @@ def plot_storage(doc: dict[str, Any], out_path: Path) -> Path:
     return _save(fig, out_path, title, sub)
 
 
+# ---------------------------------------------------------------- storage: định dạng, codec
+
+
+def _variant_read_bars(ax, part: dict[str, Any], names: dict[str, str]) -> None:
+    """Cột đọc nguội (đặc) / nóng (gạch chéo) theo truy vấn, mỗi bản sao một màu."""
+    groups, series = part["groups"], part["series"]
+    combos = [(s, c) for s in series for c in ("cold", "warm")]
+    width = 0.8 / len(combos)
+    for i, (s, c) in enumerate(combos):
+        vals = [part["values"].get((s, c), {}).get(g) for g in groups]
+        errs = [part["stdev"].get((s, c), {}).get(g) or 0 for g in groups]
+        xs = [j + (i - (len(combos) - 1) / 2) * width for j in range(len(groups))]
+        color = SERIES[series.index(s) % len(SERIES)]
+        bars = ax.bar(
+            xs,
+            [v or 0 for v in vals],
+            width=width * 0.92,
+            color=color,
+            alpha=1.0 if c == "cold" else 0.45,
+            hatch=None if c == "cold" else "//",
+            edgecolor="white" if c == "cold" else color,
+            linewidth=0,
+            yerr=errs if any(errs) else None,
+            ecolor=INK2,
+            capsize=2,
+            label=f"{names.get(s, s)} · {'nguội' if c == 'cold' else 'nóng'}",
+        )
+        _bar_labels(ax, bars, vals, fontsize=7)
+    ax.set_xticks(range(len(groups)), groups, fontsize=9)
+    ax.set_ylabel("Giây đọc (trung vị)")
+    tops = [
+        (v or 0) + (part["stdev"].get(k, {}).get(g) or 0)
+        for k in combos
+        for g, v in part["values"].get(k, {}).items()
+    ]
+    top_v = max(tops) if tops else 0
+    ax.set_ylim(0, top_v * 1.35 if top_v else 1)
+    ax.legend(loc="upper left", ncol=min(len(combos), 4), fontsize=7, handlelength=1.5)
+    if part["nodrop"]:
+        ax.text(
+            0.99, 0.98, "có lần 'nguội' không xoá được page cache", ha="right", va="top",
+            fontsize=8, color=CRITICAL, transform=ax.transAxes,
+        )  # fmt: skip
+
+
+def plot_storage_variant(doc: dict[str, Any], out_path: Path, key: str) -> Path:
+    """Biểu đồ section `format` (CSV / Parquet / Parquet year/month) hoặc `codec` (snappy/zstd)."""
+    plt = _plt()
+    data = sd.storage_variant(doc["rows"], key)
+    labels, sizes, reads = data["labels"], data["sizes"], data["reads"]
+    names = {lb: sd.VARIANT_LABELS.get(lb, lb) for lb in labels}
+    fig, axes = plt.subplots(2, 2, figsize=(13, 9))
+    panels = (
+        (axes[0][0], "files", "Số file (thang log)", "Số file mỗi bản sao", 0),
+        (axes[0][1], "mb", "MB (dữ liệu, chưa nhân bản)", "Dung lượng mỗi bản sao", 0),
+        (axes[1][0], "write_seconds", "Giây", "Thời gian ghi bản sao", 1),
+    )
+    sized = [lb for lb in labels if lb in sizes]
+    for ax, metric, ylabel, title, digits in panels:
+        ax.set_title(title, loc="left")
+        if not sized:
+            _missing_note(ax)
+            continue
+        vals = [sizes[lb].get(metric) or 0 for lb in sized]
+        colors = [SERIES[labels.index(lb) % len(SERIES)] for lb in sized]
+        bars = ax.bar(range(len(sized)), vals, color=colors, width=0.6)
+        _bar_labels(ax, bars, vals, fmt=lambda v, d=digits: sd.fmt_num(v, d))
+        if metric == "files":
+            ax.set_yscale("log")
+        ax.set_xticks(range(len(sized)), [names[lb] for lb in sized], fontsize=9)
+        ax.set_ylabel(ylabel)
+        ax.margins(y=0.15)
+    ax = axes[1][1]
+    ax.set_title("Đọc 3 truy vấn: nguội vs nóng", loc="left")
+    if reads:
+        _variant_read_bars(ax, reads, names)
+    else:
+        _missing_note(ax)
+    cfg = doc.get("config") or {}
+    years = cfg.get("copy_years", "all")
+    sub = (
+        f"{_source_line(doc)} · năm chép {years if years != 'all' else 'tất cả'} · truy vấn mã "
+        f"{cfg.get('query_symbol', '?')} năm {cfg.get('query_year', '?')} · nguội = sau khi xoá "
+        "page cache, nóng = trung vị các lần lặp"
+    )
+    head = (
+        "Benchmark lưu trữ: CSV / Parquet / Parquet phân vùng year/month"
+        if key == "format"
+        else "Benchmark lưu trữ: codec Parquet snappy vs zstd (phân vùng year/month)"
+    )
+    return _save(fig, out_path, head + sd.trial_suffix(not sd.is_official(doc)), sub)
+
+
+def plot_storage_format(doc: dict[str, Any], out_path: Path) -> Path:
+    return plot_storage_variant(doc, out_path, "format")
+
+
+def plot_storage_codec(doc: dict[str, Any], out_path: Path) -> Path:
+    return plot_storage_variant(doc, out_path, "codec")
+
+
 # ---------------------------------------------------------------- scaleout
 
 

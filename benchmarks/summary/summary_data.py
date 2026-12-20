@@ -21,6 +21,8 @@ from typing import Any
 # chủ đề biểu đồ benchmark -> (suite, loại lần chạy); fault_tolerance có hai loại file
 BENCH_TOPICS: dict[str, tuple[str, str]] = {
     "storage": ("storage", "main"),
+    "storage_format": ("storage", "format"),
+    "storage_codec": ("storage", "codec"),
     "scaleout": ("scaleout", "main"),
     "streaming": ("streaming", "main"),
     "fault_tolerance": ("fault_tolerance", "job"),
@@ -42,6 +44,24 @@ def run_kind(doc: dict[str, Any]) -> str:
     if any(c.startswith("consumer") for c in cases):
         return "consumer"
     return "job"
+
+
+# Bộ storage: một lần chạy có thể gồm nhiều section; loại theo tiền tố case.
+STORAGE_KIND_PREFIX = {
+    "main": ("partition=", "table="),
+    "format": ("format=",),
+    "codec": ("codec=",),
+}
+
+
+def doc_kinds(doc: dict[str, Any]) -> set[str]:
+    """Các loại biểu đồ một file kết quả cung cấp. Storage: 'main' (phân vùng, raw/clean),
+    'format', 'codec' theo case có trong rows; bộ khác: {run_kind(doc)}."""
+    if doc.get("suite") != "storage":
+        return {run_kind(doc)}
+    cases = [str(r.get("case", "")) for r in doc.get("rows") or []]
+    kinds = {k for k, pre in STORAGE_KIND_PREFIX.items() if any(c.startswith(pre) for c in cases)}
+    return kinds or {"main"}  # file cũ / case lạ: coi như biểu đồ storage chính
 
 
 def is_official(doc: dict[str, Any]) -> bool:
@@ -79,7 +99,7 @@ def pick_latest(
 
     `official_only`: chỉ xét file chính thức. Mới nhất theo run_ts rồi run_id.
     """
-    cands = [d for d in docs if d.get("suite") == suite and run_kind(d) == kind]
+    cands = [d for d in docs if d.get("suite") == suite and kind in doc_kinds(d)]
     if official_only:
         cands = [d for d in cands if is_official(d)]
     if not cands:
@@ -148,7 +168,7 @@ def storage_sizes(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     """Số file và MB mỗi tập dữ liệu (case không có `query`, có metric `files`)."""
     out = []
     for r in pivot_cases(rows):
-        if "query" in r or "files" not in r:
+        if "query" in r or "files" not in r or _is_variant(r):
             continue
         b = r.get("bytes")
         out.append(
@@ -171,7 +191,7 @@ def storage_reads(rows: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """
     out: dict[str, dict[str, Any]] = {}
     for r in pivot_cases(rows):
-        if "cache" not in r or r.get("read_seconds") is None:
+        if "cache" not in r or r.get("read_seconds") is None or _is_variant(r):
             continue
         cache = "warm" if r["cache"] == "warm" else "cold"
         if "layer" in r:
@@ -189,6 +209,59 @@ def storage_reads(rows: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         part["stdev"].setdefault((series, cache), {})[group] = r.get("stdev_seconds")
         part["nodrop"] = part["nodrop"] or r["cache"] == "cold_nodrop"
     return out
+
+
+VARIANT_KEYS = ("format", "codec")
+VARIANT_LABELS = {
+    "csv": "CSV",
+    "parquet": "Parquet",
+    "parquet_year_month": "Parquet year/month",
+    "snappy": "snappy",
+    "zstd": "zstd",
+}
+
+
+def _is_variant(r: dict[str, Any]) -> bool:
+    return any(k in r for k in VARIANT_KEYS)
+
+
+def storage_variant(rows: Iterable[dict[str, Any]], key: str) -> dict[str, Any]:
+    """Số liệu của section `format` hoặc `codec` (V1, V2).
+
+    Trả `labels` (bản sao theo thứ tự xuất hiện, vd 'csv'), `sizes[label]` = {files, mb,
+    write_seconds, rows}, và `reads` cùng dạng một phần của `storage_reads` (groups = truy vấn,
+    series = bản sao); rỗng nếu không có case nào của `key`.
+    """
+    if key not in VARIANT_KEYS:
+        raise ValueError(f"key phải là một trong {VARIANT_KEYS}")
+    labels: list[str] = []
+    sizes: dict[str, dict[str, Any]] = {}
+    reads: dict[str, Any] = {"groups": [], "series": [], "values": {}, "stdev": {}, "nodrop": False}
+    for r in pivot_cases(rows):
+        if key not in r:
+            continue
+        label = r[key]
+        if label not in labels:
+            labels.append(label)
+        if "query" not in r and "files" in r:
+            b = r.get("bytes")
+            sizes[label] = {
+                "files": r["files"],
+                "mb": None if b is None else b / 1e6,
+                "write_seconds": r.get("write_seconds"),
+                "rows": r.get("rows"),
+            }
+        elif "cache" in r and r.get("read_seconds") is not None:
+            cache = "warm" if r["cache"] == "warm" else "cold"
+            group = r.get("query", "?")
+            if group not in reads["groups"]:
+                reads["groups"].append(group)
+            if label not in reads["series"]:
+                reads["series"].append(label)
+            reads["values"].setdefault((label, cache), {})[group] = r["read_seconds"]
+            reads["stdev"].setdefault((label, cache), {})[group] = r.get("stdev_seconds")
+            reads["nodrop"] = reads["nodrop"] or r["cache"] == "cold_nodrop"
+    return {"labels": labels, "sizes": sizes, "reads": reads if reads["groups"] else {}}
 
 
 def scaleout_series(rows: Iterable[dict[str, Any]]) -> dict[float, list[dict[str, Any]]]:

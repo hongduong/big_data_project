@@ -341,3 +341,82 @@ def test_smoke_curated_plots_from_records(tmp_path):
     sp.plot_ml_guard(g, "r", tmp_path / "g.png")
     for n in ("dq", "dqh", "ml", "g"):
         assert (tmp_path / f"{n}.png").stat().st_size > 5_000
+
+
+# ---------------------------------------------------------------- storage: định dạng, codec (V3)
+
+
+def _variant_rows():
+    rows = []
+    for fmt, files, mb, ws in (("csv", 3, 2400, 95.0), ("parquet", 3, 300, 40.0),
+                               ("parquet_year_month", 39, 335, 45.0)):  # fmt: skip
+        rows += [_r(f"format={fmt}", "files", files), _r(f"format={fmt}", "bytes", mb * 1e6),
+                 _r(f"format={fmt}", "write_seconds", ws)]  # fmt: skip
+        for q in ("one_symbol_year", "one_month"):
+            rows.append(_r(f"format={fmt}/query={q}/cache=cold", "read_seconds", ws / 10))
+            rows.append(_r(f"format={fmt}/query={q}/cache=warm", "read_seconds", ws / 20))
+    for c, mb in (("snappy", 335), ("zstd", 250)):
+        rows += [_r(f"codec={c}", "files", 39), _r(f"codec={c}", "bytes", mb * 1e6),
+                 _r(f"codec={c}", "write_seconds", 45.0),
+                 _r(f"codec={c}/query=one_month/cache=cold_nodrop", "read_seconds", 3)]  # fmt: skip
+    return rows
+
+
+def test_doc_kinds_storage_theo_case():
+    main = _doc("storage", "s1", "t", rows=[_r("partition=year", "files", 4)])
+    fc = _doc("storage", "s2", "t", rows=_variant_rows())
+    both = _doc("storage", "s3", "t", rows=[_r("table=x/layer=raw", "files", 1), *_variant_rows()])
+    assert sd.doc_kinds(main) == {"main"}
+    assert sd.doc_kinds(fc) == {"format", "codec"}
+    assert sd.doc_kinds(both) == {"main", "format", "codec"}
+    assert sd.doc_kinds(_doc("storage", "s", "t")) == {"main"}  # case lạ
+    assert sd.doc_kinds(_doc("scaleout", "s", "t")) == {"main"}
+    # lượt format/codec mới hơn không thay biểu đồ storage chính
+    fc_new = _doc("storage", "s9", "2026-12-23T00:00:00", trial=False, rows=_variant_rows())
+    main_old = _doc("storage", "s0", "2026-11-30T00:00:00", trial=False,
+                    rows=[_r("partition=year", "files", 4)])  # fmt: skip
+    assert sd.pick_latest([fc_new, main_old], "storage", "main") is main_old
+    assert sd.pick_latest([fc_new, main_old], "storage", "format") is fc_new
+    assert sd.pick_latest([fc_new, main_old], "storage", "codec") is fc_new
+    assert {"storage_format", "storage_codec"} <= set(sd.BENCH_TOPICS)
+
+
+def test_storage_variant_va_khong_lan_vao_storage_chinh():
+    rows = _variant_rows() + [_r("partition=year", "files", 4)]
+    f = sd.storage_variant(rows, "format")
+    assert f["labels"] == ["csv", "parquet", "parquet_year_month"]
+    assert f["sizes"]["csv"] == {"files": 3.0, "mb": 2400.0, "write_seconds": 95.0, "rows": None}
+    assert f["reads"]["groups"] == ["one_symbol_year", "one_month"]
+    assert f["reads"]["values"][("csv", "cold")]["one_month"] == 9.5
+    assert f["reads"]["values"][("parquet", "warm")]["one_symbol_year"] == 2.0
+    assert f["reads"]["nodrop"] is False
+    c = sd.storage_variant(rows, "codec")
+    assert c["labels"] == ["snappy", "zstd"] and c["sizes"]["zstd"]["mb"] == 250.0
+    assert c["reads"]["nodrop"] is True
+    assert sd.storage_variant([_r("partition=year", "files", 4)], "codec") == {
+        "labels": [], "sizes": {}, "reads": {}
+    }  # fmt: skip
+    with pytest.raises(ValueError):
+        sd.storage_variant(rows, "partition")
+    # storage chính chỉ thấy phân vùng
+    assert [s["label"] for s in sd.storage_sizes(rows)] == ["phân vùng year"]
+    assert sd.storage_reads(rows) == {}
+
+
+def test_smoke_storage_format_codec_png(tmp_path):
+    run = _run_module()
+    res = tmp_path / "res"
+    res.mkdir()
+    doc = _doc("storage", "storage-20261223T090000Z", "2026-12-23T09:00:00", trial=False,
+               rows=_variant_rows())  # fmt: skip
+    doc["config"] = {"copy_years": [2025], "query_symbol": "FPT", "query_year": 2025}
+    (res / "storage_x.json").write_text(json.dumps(doc), encoding="utf-8")
+    assert run.main(["--results-dir", str(res), "--official-only", "--skip-curated"]) == 0
+    man = json.loads(next(res.glob("summary_2*.json")).read_text(encoding="utf-8"))
+    charts = {c["topic"]: c for c in man["charts"]}
+    assert set(charts) == {"storage_format", "storage_codec"}
+    assert charts["storage_format"]["png"] == "summary_storage_format.png"
+    assert charts["storage_codec"]["run_id"] == "storage-20261223T090000Z"
+    for c in charts.values():
+        assert (res / c["png"]).read_bytes()[:4] == b"\x89PNG"
+    assert "storage" in {s["topic"] for s in man["skipped"]}

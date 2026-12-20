@@ -16,6 +16,7 @@ python benchmarks/summary/run.py --results-dir benchmarks/results \
 ```
 
 - `--out-dir`: nơi ghi PNG, mặc định bằng `--results-dir`.
+- Bộ storage chia 3 biểu đồ theo case trong file: `summary_storage.png` (phân vùng, raw/clean), `summary_storage_format.png`, `summary_storage_codec.png`; mỗi biểu đồ lấy file mới nhất CÓ section đó, nên lượt đo chỉ có format/codec không thay biểu đồ phân vùng.
 - `--official-only`: chỉ dùng file `trial: false`. Mặc định lấy file mới nhất của mỗi bộ, ưu
   tiên file chính thức hơn file chạy thử. Biểu đồ dựng từ file chạy thử có chữ "(CHẠY THỬ)" trong
   tiêu đề.
@@ -28,6 +29,8 @@ python benchmarks/summary/run.py --results-dir benchmarks/results \
 | File | Nội dung |
 |---|---|
 | `summary_storage.png` | số file và MB mỗi cách phân vùng / tầng raw-clean; giây đọc nguội và nóng |
+| `summary_storage_format.png` | section `format` (V1): số file, MB, giây ghi của CSV / Parquet / Parquet year/month; giây đọc nguội và nóng theo truy vấn |
+| `summary_storage_codec.png` | section `codec` (V2): như trên cho Parquet year/month snappy và zstd |
 | `summary_scaleout.png` | trung vị giây theo số worker (thanh lỗi là độ lệch chuẩn); speedup so với đường lý tưởng |
 | `summary_streaming.png` | độ trễ p50/p95/p99 theo tốc độ gửi; thông lượng đạt được so với mục tiêu |
 | `summary_fault_tolerance.png` | giây job baseline và khi dừng DataNode/worker, kèm thời gian phục hồi; bảng chỉ số phục hồi |

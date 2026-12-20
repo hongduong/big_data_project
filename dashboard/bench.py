@@ -32,7 +32,7 @@ DEFAULT_DIR = "/opt/stocklake/benchmarks/results"
 LOCAL_DIR = Path(__file__).resolve().parent.parent / "benchmarks" / "results"
 SUITES = ("storage", "scaleout", "streaming", "fault_tolerance")
 SUITE_LABELS = {
-    "storage": "Lưu trữ (phân vùng, raw/clean)",
+    "storage": "Lưu trữ (phân vùng, raw/clean, định dạng, codec)",
     "scaleout": "Mở rộng theo số worker",
     "streaming": "Độ trễ streaming",
     "fault_tolerance": "Chịu lỗi",
@@ -183,7 +183,40 @@ def storage_sizes(flat: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
+# Biểu đồ PNG của `make bench-summary` cho phần lưu trữ (V3), theo section.
+STORAGE_PNGS = {
+    "format": "summary_storage_format.png",
+    "codec": "summary_storage_codec.png",
+}
+FORMAT_LABELS = {
+    "csv": "CSV",
+    "parquet": "Parquet (không phân vùng)",
+    "parquet_year_month": "Parquet year/month",
+}
+
+
+def storage_section(r: dict[str, Any]) -> str:
+    """'format', 'codec', 'rawclean' hoặc 'partition' theo khoá của case."""
+    for key in ("format", "codec"):
+        if key in r:
+            return key
+    return "rawclean" if "layer" in r else "partition"
+
+
+def storage_png(directory: Path | None, section: str) -> Path | None:
+    """File PNG tổng hợp của section (nếu đã vẽ)."""
+    name = STORAGE_PNGS.get(section)
+    if directory is None or name is None:
+        return None
+    p = Path(directory) / name
+    return p if p.is_file() else None
+
+
 def storage_dataset(r: dict[str, Any]) -> str:
+    if "format" in r:
+        return f"định dạng {FORMAT_LABELS.get(r['format'], r['format'])}"
+    if "codec" in r:
+        return f"codec {r['codec']}"
     if "table" in r and "layer" in r:
         return f"{r['table']} ({r['layer']})"
     if "table" in r and "partition" in r:
@@ -194,11 +227,12 @@ def storage_dataset(r: dict[str, Any]) -> str:
 
 
 def storage_reads(flat: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Bảng đọc nguội/nóng: case có `cache`; `section` = 'partition' (so cách phân vùng) hoặc
-    'rawclean' (raw nhiều file nhỏ vs clean đã gộp); `dataset` như `storage_sizes`."""
+    """Bảng đọc nguội/nóng: case có `cache`; `section` = 'partition' (so cách phân vùng),
+    'rawclean' (raw nhiều file nhỏ vs clean đã gộp), 'format' (CSV / Parquet / Parquet
+    year/month) hoặc 'codec' (snappy / zstd); `dataset` như `storage_sizes`."""
     rows = [r for r in pivot_cases(flat) if "cache" in r]
     for r in rows:
-        r["section"] = "rawclean" if "layer" in r else "partition"
+        r["section"] = storage_section(r)
         r["dataset"] = storage_dataset(r)
     return rows
 

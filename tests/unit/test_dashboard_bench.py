@@ -234,3 +234,30 @@ def test_real_results_if_present(b):
         assert len(flat) == len(doc["rows"])
         if h["suite"] in builders and flat:
             assert builders[h["suite"]](flat), h["path"]
+
+
+def test_storage_format_codec(b, tmp_path):
+    rows = [
+        _row("format=csv", "files", 3.0),
+        _row("format=parquet_year_month", "files", 39.0),
+        _row("codec=zstd", "bytes", 2.5e8),
+        _row("format=csv/query=one_month/cache=cold", "read_seconds", 9.0),
+        _row("codec=zstd/query=one_month/cache=warm", "read_seconds", 1.0),
+        _row("partition=year/query=one_month/cache=cold", "read_seconds", 2.0),
+    ]
+    flat = b.flatten_rows(_doc("storage", "s", rows))
+    assert [s["dataset"] for s in b.storage_sizes(flat)] == [
+        "định dạng CSV",
+        "định dạng Parquet year/month",
+    ]
+    reads = b.storage_reads(flat)
+    assert [(r["section"], r["dataset"]) for r in reads] == [
+        ("format", "định dạng CSV"),
+        ("codec", "codec zstd"),
+        ("partition", "phân vùng year"),
+    ]
+    assert b.storage_png(tmp_path, "format") is None
+    (tmp_path / "summary_storage_format.png").write_bytes(b"\x89PNG")
+    assert b.storage_png(tmp_path, "format").name == "summary_storage_format.png"
+    assert b.storage_png(tmp_path, "partition") is None
+    assert b.storage_png(None, "codec") is None

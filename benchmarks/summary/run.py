@@ -32,6 +32,8 @@ import summary_plots as sp  # noqa: E402
 
 BENCH_PLOTTERS: dict[str, Callable[[dict[str, Any], Path], Path]] = {
     "storage": sp.plot_storage,
+    "storage_format": sp.plot_storage_format,
+    "storage_codec": sp.plot_storage_codec,
     "scaleout": sp.plot_scaleout,
     "streaming": sp.plot_streaming,
     "fault_tolerance": sp.plot_fault_tolerance,
