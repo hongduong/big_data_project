@@ -73,6 +73,37 @@ Dòng replay có `replay_run_id` riêng và không đi vào clean nến phút: c
   (5,59 triệu nến phút), Xây dựng & Vật liệu 54, Hàng hoá và dịch vụ công nghiệp 47.
 - Nến phút theo năm: 2023 2,71 triệu (từ tháng 9), 2024 8,53 triệu, 2025 8,76 triệu, 2026 6,93 triệu.
 
+### 1.3 Realtime với nguồn thật (V4, phiên 21/12/2026)
+
+> Chỗ trống `…` điền sau phiên. Nguồn số: `~/logs/realtime/2026-12-21.log`,
+> `~/logs/realtime/cron.log` và `make counts` sau 15:05.
+
+Producer gọi VCI 1 request/giây (`make produce-intraday`, nhóm VN30), cron tự bật lúc 8:55 và tắt
+lúc 15:05 thứ 2–6 (`conf/cron/stocklake.cron`). Tắt xong, cron chạy `make stream-intraday-once`
+(availableNow, cùng checkpoint `/checkpoints/intraday_to_raw`) để ghi phần còn trong Kafka vào raw.
+
+| Chỉ số | Giá trị |
+|---|---|
+| Thời gian producer chạy | … → … |
+| Số lượt poll / bản tin gửi vào Kafka | … / … |
+| Lỗi 429/403 | … |
+| raw `intraday_prices`, `source=vci`, `trade_date=2026-12-21` | … dòng, … mã |
+| `stream-intraday-once` sau phiên | rc …, … batch, … dòng, không `SinkCheckpointMismatch` |
+| clean `intraday_1m` sau `make etl-clean` | … dòng (… so với 26.921.142) |
+| `make dq-intraday` | … |
+
+### 1.4 Pipeline ngày bằng cron (V6)
+
+`scripts/daily_pipeline.sh --days 5`, cron 18:00 thứ 2–6, cài cho user `dave` ngày 20/12/2026. Log:
+`~/logs/cron/daily_<ts>.log`. Lượt đầu tiên 21/12/2026 18:00.
+
+| Chỉ số | Giá trị |
+|---|---|
+| Mã thoát, thời gian chạy | … |
+| clean `daily_ohlcv`: ngày cuối, số dòng | … (trước: 2026-11-30, 1.053.391) |
+| clean `foreign_flow`: số dòng | … (trước: 791.508) |
+| Lỗi 429/403 | … |
+
 ## 2. Benchmark
 
 ### 2.1 Lưu trữ: cách phân vùng và small files (`storage-20261130T123038Z`, 3 vòng)
@@ -242,7 +273,8 @@ File PNG trong `benchmarks/results/`; danh sách nguồn từng hình ở `summa
 | `summary_fault_tolerance.png` | Thời gian job khoẻ so với khi tắt DataNode/worker | `fault_tolerance-20261130T131717Z` |
 | `summary_fault_consumer.png` | Bản ghi mất/trùng và thời gian phục hồi khi kill consumer | `fault_tolerance-consumer-20261130T132208Z` |
 | `summary_dq.png` | Kết quả kiểm DQ của lượt mới nhất | `curated/dq_report` |
-| `summary_dq_history.png` | Số kiểm đạt/không đạt qua các lượt | `curated/dq_report` (bản 17 lượt cũ: `summary_dq_history_20261129.png`) |
+| `summary_dq_history_20261129.png` | Số kiểm đạt/không đạt qua 17 lượt DQ (24–29/11). Dùng hình này cho báo cáo | `curated/dq_report` trước khi xoá volume ngày 30/11, không vẽ lại được |
+| `summary_dq_history.png` | Như trên, chỉ các lượt còn trên HDFS (hiện 2 lượt ngày 30/11) | `curated/dq_report` |
 | `summary_ml.png` | Accuracy, F1-macro, AUC theo kịch bản | `curated/ml_results` |
 | `summary_data_by_year.png` | Số dòng clean theo năm (nến ngày, nến phút, khối ngoại, tin) | `data_profile_20261220T060826Z` (`make profile`) |
 | `summary_data_per_symbol.png` | Phân bố số dòng mỗi mã | `data_profile_20261220T060826Z` |

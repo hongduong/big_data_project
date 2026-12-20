@@ -315,7 +315,7 @@ Mở `docs/ket_qua_bao_cao.md` và thư mục `benchmarks/results/` (9 file `sum
 | Độ trễ streaming | p95 10,2–12,6 giây ở 500–10.000 msg/giây; ở mức 10.000 đạt 9.933 msg/giây | `summary_streaming.png` |
 | Tắt DataNode, worker | Tắt DataNode: kết quả đúng, chậm thêm 61,5 giây (timeout đọc mặc định 60 giây, giữ nguyên và báo cáo như một phát hiện). Tắt worker: chậm thêm 1,8 giây | `summary_fault_tolerance.png` |
 | Kill consumer | 0 mất, 0 trùng; nghỉ 16,3 giây, đuổi kịp sau 36,8 giây | `summary_fault_consumer.png` |
-| DQ | 18 kiểm có ngưỡng đều đạt; 2 kiểm tham khảo không đạt, có giải thích | `summary_dq.png`, `summary_dq_history.png` |
+| DQ | 18 kiểm có ngưỡng đều đạt; 2 kiểm tham khảo không đạt, có giải thích | `summary_dq.png`, `summary_dq_history_20261129.png` |
 | Mô hình | Bản sạch chỉ nhỉnh hơn lớp đa số (AUC 0,54). Rò rỉ "vĩ mô cùng ngày" nhỉnh hơn trên validation nhưng không vượt trên test; bộ kiểm tự động vẫn bắt được 942.371 dòng vi phạm | `summary_ml.png`, `summary_ml_guard.png` |
 
 **Nhấn mạnh:** báo cáo phải nói thật. Mô hình không "dự đoán được thị trường". Giá trị của phần ML là

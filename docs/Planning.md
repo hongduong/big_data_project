@@ -872,6 +872,33 @@ Nhánh `main` giữ nguyên, không nhận file nào từ bước này.
     - Phân vùng `year/symbol`: không sửa code; báo cáo ghi chọn `year`/`year/month` là điểm cộng, kèm số đo `storage-20261130T123038Z`.
     - Giữ nguyên: ngưỡng DQ; quyết định 21 (không xoá hay tạo mới `/checkpoints/intraday_to_raw`); benchmark chỉ ghi `/bench/` và topic `bench-*`; không chạy `make clean-all`; không chạy `make e2e-sample` trong các ngày chạy V4; giới hạn 1 request/giây mỗi nguồn.
 
+### Trạng thái V1–V15 và việc còn mở (20/12/2026)
+
+Số đo và file nguồn: `docs/ket_qua_bao_cao.md`.
+
+| Việc | Trạng thái 20/12 | Kết quả |
+|---|---|---|
+| V1, V2 | Xong | `storage-20261220T063824Z` (chính thức, 3 vòng), mục 2.1b |
+| V3 | Xong | `summary_storage_format.png`, `summary_storage_codec.png` |
+| V4 | Đã cài cron (8:55 bật, 15:05 tắt rồi `stream-intraday-once`), phiên đầu 21/12 | Mục 1.3 (chờ số) |
+| V5 | Xong | `make counts` 20/12: raw `intraday_prices` 1.048.350 dòng, toàn `source=replay` |
+| V6 | Đã cài cron 18:00 thứ 2–6, lượt đầu 21/12 | Mục 1.4 (chờ số) |
+| V7 | Xong | `dq_report_20261130.*`, `ml_results_ml-20261130T163149-116db1.*`, `ml_leakage_guard_*` |
+| V8 | Xong | Bỏ stub compaction |
+| V9 | Xong | `streaming-20261220T065550Z`, mục 2.3b |
+| V10 | Xong, chạy lại sau V4/V6 | `data_profile_20261220T060826Z`, mục 1.2 |
+| V11 | Xong | `docs/figures/kien_truc.svg`, `trien_khai.svg` |
+| V12 | Xong, thay file `intraday_prices` bằng `source=vci` sau V4 | `data_sample/` (3,3MB) |
+| V13 | Xong | `docs/bao_mat.md` |
+| V14 | Xong phần không cần V4 | Mục 1.3, 1.4 của `ket_qua_bao_cao.md` còn chỗ trống |
+| V15 | Xong phần không cần V4 (`make test` 1019 qua, `ruff` sạch, `make docs` không đổi từ điển) | `counts_20261220T104611Z.json` (19 bảng, thiếu `curated.benchmark_results`), `fsck /data` HEALTHY (10.405 file, 0 block thiếu), sao lưu `~/backups/stocklake-20261220/`; còn: counts và sao lưu raw streaming sau V4 |
+
+- Crontab của `dave` trên PC có 3 dòng gắn thẻ `# stocklake-realtime-start`, `# stocklake-realtime-stop`, `# stocklake-daily`. Gỡ: `crontab -l | grep -vxFf conf/cron/stocklake.cron | crontab -`.
+- Sao lưu trước pha B: `~/backups/stocklake-20261220/` (`/data` 10.405 file, 1.155.796.872 byte; `/checkpoints` 19 file), khớp HDFS từng byte.
+- Không có job streaming chạy liên tục: `intraday_to_raw` chạy kiểu availableNow sau phiên (cron 15:05). Chạy liên tục cùng lúc sẽ tranh checkpoint với lượt đó.
+- `summary_dq_history.png` chỉ còn 2 lượt (30/11) vì `curated/dq_report` mất lịch sử khi xoá volume; báo cáo dùng `summary_dq_history_20261129.png`.
+- Phát tin trong collector (0,5 CPU) đạt tối đa khoảng 28.000 msg/giây, nên ngưỡng bão hoà phía Spark chỉ ước lượng được (25.000–30.000 msg/giây).
+
 ### Việc còn mở và rủi ro (30/11/2026)
 
 - Ngoại lệ quy trình push (01/12/2026, nhóm trưởng duyệt một lần): 3 commit `756e32f`, `933bca6`, `1936b6a` được push dù `make e2e-sample` lỗi trên cụm đã khôi phục (lỗi streaming ở mục dưới). Lý do: cùng mã này đã chạy `make e2e-sample` qua trên cụm sạch ngày 30/11 (279 giây) và `make test` qua (964 qua, 16 bỏ qua). Không áp dụng cho các lần push sau.
