@@ -183,7 +183,13 @@ def test_profile_df_tren_spark_cuc_bo():
             row("FPT", dt.date(2025, 1, 2), None, "vci"),
             row("VNM", dt.date(2025, 1, 2), 2.0, "vndirect"),
         ]
-        df = spark.createDataFrame(data, to_spark(CLEAN_DAILY_OHLCV))
+        from pyspark.sql.types import StructField, StructType
+
+        # contract đặt close không null; test cần một ô null để đo null_rate
+        schema = StructType(
+            [StructField(f.name, f.dataType, True) for f in to_spark(CLEAN_DAILY_OHLCV).fields]
+        )
+        df = spark.createDataFrame(data, schema)
         out = pf.profile_df(df, CLEAN_DAILY_OHLCV, keep_per_symbol=True)
         assert out["rows"] == 3
         assert out["null_rate"]["close"] == pytest.approx(1 / 3, abs=1e-6)
