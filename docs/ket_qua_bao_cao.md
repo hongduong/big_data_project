@@ -1,7 +1,7 @@
 # Số liệu và biểu đồ cho báo cáo
 
 Mọi số dưới đây là số đo thật trên PC chung (một máy: 31GB RAM, cụm giới hạn 24,5GB / 14 vCPU, một
-ổ NVMe; xem Planning mục 2.2, 2.5). Benchmark là lần đo CHÍNH THỨC ngày 30/11/2026
+ổ NVMe; xem Planning mục 2.2, 2.5). Benchmark là lần đo CHÍNH THỨC ngày 30/11/2026 và 20/12/2026 (mục 2.1b, 2.3b)
 (`--official --cleanup`, chạy lần lượt, không job nào khác cùng lúc, `make health` OK sau mỗi bộ).
 File gốc nằm trong `benchmarks/results/`: JSON có cấu hình, môi trường và ghi chú; CSV có cùng các
 dòng `case, metric, value, unit`.
@@ -49,6 +49,30 @@ dòng; chỉ raw `intraday_prices` lệch:
 Dòng replay có `replay_run_id` riêng và không đi vào clean nến phút: clean `intraday_1m` vẫn
 26.921.142 dòng.
 
+### 1.2 Thống kê và phân bố lớp clean/curated (`data_profile_20261220T060826Z`, 20/12/2026)
+
+`make profile` (chỉ đọc, 26,5 giây trong Spark): 12 bảng, thiếu `curated.benchmark_results`
+(chưa nạp). Dung lượng là byte Parquet, trong ngoặc là dung lượng chiếm thật với replication 2.
+
+| Bảng | Dòng | Cột (giá trị) | File | Dung lượng | Dòng/mã (min / trung vị / max) |
+|---|---:|---:|---:|---:|---|
+| clean `intraday_1m` | 26.921.142 | 10 (6) | 39 | 351,5MB (703MB) | 165 / 43.130 / 184.902 (412 mã) |
+| clean `daily_ohlcv` | 1.053.391 | 11 (6) | 12 | 25,2MB (50MB) | 5 / 2.954 / 2.972 (414 mã) |
+| clean `foreign_flow` | 791.508 | 12 (7) | 9 | 20,8MB (42MB) | trung vị 2.058 |
+| clean `macro_daily` | 29.612 | 4 (1) | 1 | 0,2MB | 10 chuỗi, 2.513–3.101 dòng mỗi chuỗi |
+| clean `market_news` | 130 | 10 (6) | 1 | < 0,1MB | VnExpress 60, CafeF 50, Vietstock 20 |
+| curated `symbol_daily_features` | 945.404 | 12 (8) | 4 | 44,5MB (89MB) | trung vị 2.880 |
+| curated `market_daily` | 2.972 | 8 (7) | 1 | 0,1MB | |
+
+- Nguồn: nến ngày VCI 1.053.240 dòng, VNDirect 151 dòng (dự phòng); khối ngoại, hồ sơ công ty đều từ
+  VNDirect; nến phút toàn bộ VCI.
+- Null đáng chú ý: `daily_ohlcv.raw_close` 99,99% (chỉ dòng VNDirect có giá chưa điều chỉnh),
+  `market_daily.foreign_net_val` 30,9% (khối ngoại bắt đầu từ 30/08/2018), `company_profile.icb_code`
+  0,49% (2 mã). Các cột giá và khối lượng không có null.
+- Ngành ICB cấp 2: 412 mã thuộc 19 ngành và nhóm "Không rõ"; nhiều nhất Bất động sản 61 mã
+  (5,59 triệu nến phút), Xây dựng & Vật liệu 54, Hàng hoá và dịch vụ công nghiệp 47.
+- Nến phút theo năm: 2023 2,71 triệu (từ tháng 9), 2024 8,53 triệu, 2025 8,76 triệu, 2026 6,93 triệu.
+
 ## 2. Benchmark
 
 ### 2.1 Lưu trữ: cách phân vùng và small files (`storage-20261130T123038Z`, 3 vòng)
@@ -78,6 +102,36 @@ tính vào.
 Đọc kết quả: `year/symbol` chậm hơn ở cả truy vấn một mã, nơi nó lẽ ra có lợi nhờ cắt phân vùng.
 Lý do là thời gian lập kế hoạch (liệt kê 1.612 thư mục): 12 giây khi nguội, so với 3,9 giây của
 `year`. Gộp file nhỏ ở lớp clean giảm thời gian đọc 2,5–3 lần khi nguội và 7–8 lần khi nóng.
+
+Chọn `year`/`year/month` thay cho `year/symbol` là một điểm cộng của phần lưu trữ: số liệu trên
+(`storage-20261130T123038Z`) cho thấy phân vùng theo mã sinh 1.607 file nhỏ (0,31MB/file) và chậm
+hơn ở mọi truy vấn. Code không đổi (quyết định 22).
+
+### 2.1b Lưu trữ: định dạng và codec (`storage-20261220T063824Z`, 3 vòng, 20/12/2026)
+
+Cùng 26.921.142 dòng nến phút (cả 5 bản sao đếm đúng số này), truy vấn như mục 2.1 (FPT năm 2025,
+tháng 12/2025, quét toàn bộ). CSV đọc với schema khai báo sẵn và dòng tiêu đề (không suy schema).
+Bản phân vùng chia `year/month` như clean; bản không phân vùng ghi 3 file theo khoảng (`repartitionByRange`).
+Nguội: trung bình 3 vòng, độ lệch chuẩn ≤ 0,6 giây; nóng: trung bình 6 lần.
+
+| Bản sao | Số file | Dung lượng | Ghi (giây) | Một mã, một năm | Một tháng | Quét toàn bộ |
+|---|---:|---:|---:|---|---|---|
+| CSV | 3 | 3.101MB | 54,0 | 12,3 / 5,6 | 16,9 / 7,4 | 13,9 / 6,2 |
+| Parquet snappy | 3 | 385MB | 26,0 | 8,4 / 1,0 | 9,5 / 1,6 | 9,3 / 1,5 |
+| Parquet snappy `year/month` | 39 | 260MB | 14,3 | 8,4 / 0,9 | 8,9 / 1,6 | 9,2 / 1,5 |
+| codec snappy (`year/month`) | 39 | 260MB | 12,5 | 8,0 / 0,9 | 9,0 / 1,8 | 9,5 / 1,4 |
+| codec zstd (`year/month`) | 39 | 224MB | 12,3 | 7,9 / 0,9 | 9,0 / 1,3 | 9,4 / 1,7 |
+
+Thời gian đọc là giây, nguội / nóng; dung lượng chưa nhân replication 2.
+
+Đọc kết quả:
+- CSV lớn gấp 8 lần Parquet không phân vùng và gấp 12 lần Parquet `year/month`; đọc chậm hơn 1,5–1,9
+  lần khi nguội và 4–6 lần khi nóng, vì phải đọc và tách mọi cột của mọi dòng.
+- Parquet phân vùng `year/month` nhỏ hơn bản không phân vùng 32% (dữ liệu trong mỗi file liền mạch
+  theo thời gian nén tốt hơn) và ghi nhanh gần gấp đôi. Đọc gần như ngang nhau ở quy mô này: thời gian
+  nguội chủ yếu là lập kế hoạch và mở file, không phải lượng byte đọc.
+- zstd nhỏ hơn snappy 14% (224 so với 260MB), thời gian ghi và đọc chênh trong phạm vi nhiễu (dưới
+  0,5 giây). Lớp clean giữ snappy (mặc định Spark): lợi về dung lượng không lớn so với 2,2GB đang dùng.
 
 ### 2.2 Mở rộng theo số worker (`scaleout-20261130T124546Z`)
 
@@ -109,6 +163,22 @@ giây, topic riêng. Độ trễ một bản ghi = lúc commit micro-batch chứ
 nửa chu kỳ trigger cộng thời gian batch; thời gian batch tăng theo tốc độ nhưng vẫn dưới 10 giây
 nên hệ thống chưa bão hoà ở 10.000 msg/giây.
 
+### 2.3b Ngưỡng bão hoà streaming (`streaming-20261220T065550Z`, 20/12/2026)
+
+Cùng cách đo, mục tiêu 20.000 và 40.000 msg/giây, mỗi mức 120 giây.
+
+| Mục tiêu (msg/giây) | Đạt | Bản tin | p50 | p95 | p99 | Batch trung vị | Batch lâu nhất |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 20.000 | 18.429 | 2.400.000 | 8,75 | 13,22 | 14,93 | 3,58 | 10,20 |
+| 40.000 | 28.059 | 4.800.000 | 10,44 | 15,19 | 17,14 | 5,03 | 10,48 |
+
+Đọc kết quả: không mất bản tin nào (`unmatched_records` = 0). Giới hạn đầu tiên là phía phát:
+replay trong collector (0,5 CPU) chỉ đạt khoảng 28.000 msg/giây. Ở tốc độ đó phía Spark bắt đầu bão
+hoà: batch trung vị 5 giây và batch lâu nhất 10,5 giây, vượt chu kỳ trigger 10 giây, nên p50 tăng
+từ 7,8 giây (10.000 msg/giây) lên 10,4 giây. Ngưỡng bão hoà của cấu hình hiện tại (2 core cho job
+streaming, trigger 10 giây) vào khoảng 25.000–30.000 msg/giây; dữ liệu thật VN30 (khoảng 30 bản
+tin/phút) thấp hơn hàng chục nghìn lần.
+
 ### 2.4 Chịu lỗi (`fault_tolerance-20261130T131717Z`, `fault_tolerance-consumer-20261130T132208Z`)
 
 | Kịch bản | Kết quả |
@@ -125,6 +195,9 @@ chịu lỗi ở đây nghĩa là kết quả đúng, không phải không chậ
 
 Số của lượt dựng lại sau kiểm tra tái lập (30/11/2026): DQ `dq-tables-20261130T162942-e461cb`,
 `dq-intraday-20261130T163048-c598c2`; ML `ml-20261130T163149-116db1`.
+Bản xuất gốc trong repo (V7, `make bench-export-curated`, 20/12/2026): `dq_report_20261130.csv`
+(117 dòng), `ml_results_ml-20261130T163149-116db1.csv` (24 dòng),
+`ml_leakage_guard_ml-20261130T163149-116db1.csv` (4 dòng), kèm bản JSON cùng tên.
 
 **DQ:** 117 dòng (88 kiểm trên bảng batch, 29 kiểm nến phút). 18 kiểm có ngưỡng (10 bảng batch, 8
 nến phút) đều đạt. Hai kiểm tham khảo trên toàn bộ dữ liệu không đạt, cùng giá trị với lượt trước khi xoá volume:
@@ -162,13 +235,18 @@ File PNG trong `benchmarks/results/`; danh sách nguồn từng hình ở `summa
 | File | Nội dung | Nguồn |
 |---|---|---|
 | `summary_storage.png` | Đọc nguội/nóng theo cách phân vùng; raw so với clean | `storage-20261130T123038Z` |
+| `summary_storage_format.png` | Dung lượng và đọc nguội/nóng: CSV, Parquet, Parquet `year/month` | `storage-20261220T063824Z` |
+| `summary_storage_codec.png` | Dung lượng và đọc nguội/nóng: snappy so với zstd | `storage-20261220T063824Z` |
 | `summary_scaleout.png` | Thời gian và tăng tốc theo số worker | `scaleout-20261130T124546Z` |
-| `summary_streaming.png` | p50/p95 độ trễ theo tốc độ | `streaming-20261130T125121Z` |
+| `summary_streaming.png` | p50/p95/p99 độ trễ và thông lượng theo tốc độ (500–40.000) | `streaming-20261130T125121Z` + `streaming-20261220T065550Z` (gộp theo tốc độ) |
 | `summary_fault_tolerance.png` | Thời gian job khoẻ so với khi tắt DataNode/worker | `fault_tolerance-20261130T131717Z` |
 | `summary_fault_consumer.png` | Bản ghi mất/trùng và thời gian phục hồi khi kill consumer | `fault_tolerance-consumer-20261130T132208Z` |
 | `summary_dq.png` | Kết quả kiểm DQ của lượt mới nhất | `curated/dq_report` |
-| `summary_dq_history.png` | Số kiểm đạt/không đạt qua các lượt | `curated/dq_report` |
+| `summary_dq_history.png` | Số kiểm đạt/không đạt qua các lượt | `curated/dq_report` (bản 17 lượt cũ: `summary_dq_history_20261129.png`) |
 | `summary_ml.png` | Accuracy, F1-macro, AUC theo kịch bản | `curated/ml_results` |
+| `summary_data_by_year.png` | Số dòng clean theo năm (nến ngày, nến phút, khối ngoại, tin) | `data_profile_20261220T060826Z` (`make profile`) |
+| `summary_data_per_symbol.png` | Phân bố số dòng mỗi mã | `data_profile_20261220T060826Z` |
+| `summary_data_industry.png` | Số mã theo ngành ICB cấp 2 | `data_profile_20261220T060826Z` |
 | `summary_ml_guard.png` | Số dòng bộ kiểm rò rỉ bắt được theo kịch bản | `curated/ml_leakage_guard` |
 
 Dashboard Streamlit (`http://<HOST_BIND>:8501`, 7 trang) hiển thị cùng các số này để chụp màn hình.
