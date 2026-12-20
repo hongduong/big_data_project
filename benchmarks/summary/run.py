@@ -132,7 +132,9 @@ def build_bench(results_dir: Path, out_dir: Path, man: Manifest, official_only: 
     for b in bad:
         man.skip(f"file:{b['file']}", b["reason"])
     for topic, (suite, kind) in sd.BENCH_TOPICS.items():
-        doc = sd.pick_latest(docs, suite, kind, official_only=official_only)
+        # streaming: gộp theo tốc độ để lượt đo thêm tốc độ (V9) không thay mất đường 500–10.000
+        pick = sd.merge_by_rate if topic == "streaming" else sd.pick_latest
+        doc = pick(docs, suite, kind, official_only=official_only)
         if doc is None:
             what = "chính thức (trial false) " if official_only else ""
             man.skip(topic, f"không có file kết quả {what}của bộ {suite} ({kind})")
@@ -143,8 +145,8 @@ def build_bench(results_dir: Path, out_dir: Path, man: Manifest, official_only: 
             man.chart(
                 topic,
                 png,
-                source=Path(doc["_path"]).name,
-                run_id=doc.get("run_id"),
+                source=", ".join(doc.get("_sources") or [Path(doc["_path"]).name]),
+                run_id=", ".join(map(str, doc.get("_run_ids") or [doc.get("run_id")])),
                 run_ts=doc.get("run_ts"),
                 trial=not sd.is_official(doc),
             )

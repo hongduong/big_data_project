@@ -420,3 +420,23 @@ def test_smoke_storage_format_codec_png(tmp_path):
     for c in charts.values():
         assert (res / c["png"]).read_bytes()[:4] == b"\x89PNG"
     assert "storage" in {s["topic"] for s in man["skipped"]}
+
+
+def test_merge_by_rate_gop_cac_luot_chinh_thuc():
+    def doc(run_id, ts, rates, trial=False):
+        rows = [
+            {"case": f"rate={r}", "metric": "latency_p50_seconds", "value": r / 1000} for r in rates
+        ]
+        return {"suite": "streaming", "run_id": run_id, "run_ts": ts, "trial": trial,
+                "rows": rows, "_path": f"/x/streaming_{run_id}.json"}  # fmt: skip
+
+    old = doc("s1", "2026-11-30T00:00:00", [500, 10000])
+    new = doc("s2", "2026-12-20T00:00:00", [10000, 20000])
+    thu = doc("s3", "2026-12-21T00:00:00", [99], trial=True)
+    m = sd.merge_by_rate([old, new, thu], "streaming", "main")
+    assert m["run_id"] == "s2"
+    assert sorted(r["case"] for r in m["rows"]) == ["rate=10000", "rate=20000", "rate=500"]
+    assert m["_run_ids"] == ["s1", "s2"]
+    assert m["_sources"] == ["streaming_s1.json", "streaming_s2.json"]
+    assert [p["target"] for p in sd.streaming_points(m["rows"])] == [500, 10000, 20000]
+    assert sd.merge_by_rate([], "streaming", "main") is None

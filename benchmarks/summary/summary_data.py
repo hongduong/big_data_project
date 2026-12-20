@@ -64,6 +64,53 @@ def doc_kinds(doc: dict[str, Any]) -> set[str]:
     return kinds or {"main"}  # file cũ / case lạ: coi như biểu đồ storage chính
 
 
+def _rate_of(case: str) -> str | None:
+    """'rate=20000' hoặc 'rate=20000/...' -> '20000'; case không có tốc độ -> None."""
+    seg = case.split("/", 1)[0]
+    return seg[len("rate=") :] if seg.startswith("rate=") else None
+
+
+def merge_by_rate(
+    docs: Iterable[dict[str, Any]], suite: str, kind: str, *, official_only: bool = False
+) -> dict[str, Any] | None:
+    """Gộp các lượt của (suite, loại) theo tốc độ: mỗi `rate=` lấy từ lượt mới nhất có tốc độ đó.
+
+    Chỉ gộp các lượt cùng mức (chính thức / chạy thử) với lượt `pick_latest` chọn, để một lượt chạy
+    thêm tốc độ mới (ví dụ đo ngưỡng bão hoà 20.000, 40.000) không thay mất các tốc độ đã đo. Case
+    không có `rate=` lấy từ lượt mới nhất. Trả bản sao của lượt mới nhất, `rows` đã gộp,
+    `_sources`/`_run_ids` liệt kê các lượt góp dòng (cũ trước). None nếu không có lượt nào.
+    """
+    docs = list(docs)
+    latest = pick_latest(docs, suite, kind, official_only=official_only)
+    if latest is None:
+        return None
+    level = is_official(latest)
+    same = [
+        d
+        for d in docs
+        if d.get("suite") == suite and kind in doc_kinds(d) and is_official(d) == level
+    ]
+    same.sort(key=lambda d: (str(d.get("run_ts") or ""), str(d.get("run_id") or "")))
+    by_rate: dict[str, tuple[int, list[dict[str, Any]]]] = {}
+    for i, d in enumerate(same):
+        groups: dict[str, list[dict[str, Any]]] = {}
+        for r in d.get("rows") or []:
+            rate = _rate_of(str(r.get("case", "")))
+            if rate is not None:
+                groups.setdefault(rate, []).append(r)
+        for rate, rs in groups.items():
+            by_rate[rate] = (i, rs)
+    rows = [r for _, rs in sorted(by_rate.values(), key=lambda x: x[0]) for r in rs]
+    rows += [r for r in latest.get("rows") or [] if _rate_of(str(r.get("case", ""))) is None]
+    used = sorted({i for i, _ in by_rate.values()})
+    return {
+        **latest,
+        "rows": rows,
+        "_sources": [Path(str(same[i].get("_path", ""))).name for i in used],
+        "_run_ids": [same[i].get("run_id") for i in used],
+    }
+
+
 def is_official(doc: dict[str, Any]) -> bool:
     """Chỉ `trial` đúng bằng False mới là số đo chính thức (thiếu trường -> chạy thử)."""
     return doc.get("trial", True) is False
