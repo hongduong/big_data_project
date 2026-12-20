@@ -67,10 +67,17 @@ def test_tham_so_sai(tmp_path):
 def test_file_cron():
     text = (REPO / "conf" / "cron" / "stocklake.cron").read_text(encoding="utf-8")
     jobs = [ln for ln in text.splitlines() if ln and not ln.startswith("#") and "=" not in ln[:12]]
-    assert len(jobs) == 1
-    fields = jobs[0].split()
-    assert fields[:5] == ["0", "18", "*", "*", "1-5"]
-    assert "scripts/daily_pipeline.sh" in jobs[0] and "stocklake-daily" in jobs[0]
+    by_tag = {ln.rsplit("# ", 1)[-1]: ln for ln in jobs}
+    assert set(by_tag) == {"stocklake-realtime-start", "stocklake-realtime-stop", "stocklake-daily"}
+    start, stop, daily = (
+        by_tag[f"stocklake-{t}"] for t in ("realtime-start", "realtime-stop", "daily")
+    )
+    assert start.split()[:5] == ["55", "8", "*", "*", "1-5"] and "make produce-intraday;" in start
+    assert stop.split()[:5] == ["5", "15", "*", "*", "1-5"]
+    assert stop.index("produce-intraday-stop") < stop.index("stream-intraday-once")
+    assert daily.split()[:5] == ["0", "18", "*", "*", "1-5"]
+    assert "scripts/daily_pipeline.sh" in daily
+    assert "%" not in text  # cron coi % là xuống dòng
     assert "CRON_TZ=Asia/Ho_Chi_Minh" in text
 
 

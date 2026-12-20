@@ -106,6 +106,9 @@ make produce-intraday-stop                     # SIGTERM, chờ tối đa 30 gi�
 | sau 15:05 | Kafka -> raw (checkpoint thật, không xoá) | `make stream-intraday-once` |
 | sau đó | Đếm: `raw.intraday_prices` có `by_date` ngày hôm nay, `source = vci` | `make counts` |
 
+- Tự động (từ 20/12/2026): `conf/cron/stocklake.cron` chạy `make produce-intraday` lúc 8:55 và
+  `make produce-intraday-stop` + `make stream-intraday-once` lúc 15:05, thứ 2–6; kết quả lệnh ghi
+  thêm vào `~/logs/realtime/cron.log`. Cài và gỡ như ở `docs/huong_dan_chay.md` (mục cron).
 - Dự kiến: 30 mã × ~270 nến ≈ 8.000 dòng `vci` mỗi phiên (mã thanh khoản thấp có thể thiếu phút).
 - `make stream-intraday-once` báo `SinkCheckpointMismatch`: dừng, báo nhóm (quyết định 21); không
   xoá hay tạo mới `/checkpoints/intraday_to_raw`.

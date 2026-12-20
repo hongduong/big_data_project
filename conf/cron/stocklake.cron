@@ -1,10 +1,15 @@
-# Lịch chạy pipeline ngày của stocklake (V6) trên PC chung, user dave.
+# Lịch chạy của stocklake trên PC chung, user dave: producer realtime (V4) và pipeline ngày (V6).
 # Cài (chỉ khi nhóm đã duyệt):  crontab -l 2>/dev/null | cat - conf/cron/stocklake.cron | crontab -
 # Gỡ:  crontab -l | grep -vxFf conf/cron/stocklake.cron | crontab -
-# 18:00 giờ VN, thứ 2–6 (sau giờ đóng cửa; script tự từ chối nếu rơi vào 8:45–15:15).
+# V4, thứ 2–6: 8:55 bật producer nến phút VN30 (1 request/giây; log ~/logs/realtime/<ngày>.log);
+#   15:05 dừng producer rồi đẩy Kafka -> raw (stream-intraday-once, checkpoint thật, không xoá);
+#   lệnh make của hai dòng này ghi thêm vào ~/logs/realtime/cron.log.
+# V6: 18:00 giờ VN, thứ 2–6 (sau giờ đóng cửa; script tự từ chối nếu rơi vào 8:45–15:15).
 # Log do script ghi: ~/logs/cron/daily_<YYYYmmdd_HHMMSS>.log; stdout/stderr của cron bỏ đi.
 # Cụm phải đang chạy (make up); lượt chạy khi cụm tắt sẽ dừng ở bước health (mã khác 0, có log).
 CRON_TZ=Asia/Ho_Chi_Minh
 SHELL=/bin/bash
 PATH=/usr/local/bin:/usr/bin:/bin
+55 8 * * 1-5 mkdir -p "$HOME/logs/realtime" && cd "$HOME/big_data_project" && { date; make produce-intraday; } >> "$HOME/logs/realtime/cron.log" 2>&1 # stocklake-realtime-start
+5 15 * * 1-5 cd "$HOME/big_data_project" && { date; make produce-intraday-stop; make stream-intraday-once; } >> "$HOME/logs/realtime/cron.log" 2>&1 # stocklake-realtime-stop
 0 18 * * 1-5 cd "$HOME/big_data_project" && scripts/daily_pipeline.sh --days 5 >/dev/null 2>&1 # stocklake-daily
