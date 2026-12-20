@@ -36,6 +36,7 @@ FLOW_ARGS    ?=
 # Daily pipeline (V6): scripts/daily_pipeline.sh [--days N] [--dry-run].
 DAILY_ARGS   ?=
 PROFILE_ARGS ?=
+DATA_PROFILE_ARGS ?=
 RSS_ARGS     ?= --max-polls 1
 NEWS_ARGS    ?=
 DQT_ARGS     ?=
@@ -66,7 +67,7 @@ endif
         ingest-macro ingest-foreign-flow ingest-profile \
         rss-once stream-news-once dq dq-tables counts curated market-sql ml \
         bench-storage bench-scaleout bench-streaming bench-fault bench-fault-consumer bench-summary \
-        bench-export-curated daily
+        bench-export-curated daily profile
 
 help:
 	@echo "Targets:"
@@ -114,6 +115,7 @@ help:
 	@echo "                     bench-fault stops and restarts one DataNode and one Spark worker)"
 	@echo "  bench-summary [BENCH_ARGS=]  PNG charts (benchmarks, DQ, ML) -> benchmarks/results/"
 	@echo "  bench-export-curated [EXPORT_ARGS=]  curated dq_report, ml_results, ml_leakage_guard -> benchmarks/results/*.csv|json (read-only)"
+	@echo "  profile [DATA_PROFILE_ARGS=]  data profile clean/curated (read-only) -> benchmarks/results/data_profile_*.json|csv + summary_data_*.png"
 	@echo "  dq-intraday [DQ_ARGS=]   intraday_1m checks (day coverage, minute vs daily volume)"
 	@echo "  e2e-sample         whole sample pipeline in order; fails if any step fails"
 	@echo "  clean-all CONFIRM=yes   down + DELETE ALL VOLUMES (HDFS, Kafka, collector state)"
@@ -423,6 +425,13 @@ bench-export-curated:
 
 daily:
 	@scripts/daily_pipeline.sh $(DAILY_ARGS)
+
+# Read-only: row counts, null rates, by year / source / symbol / ICB industry, sizes (V10).
+# DATA_PROFILE_ARGS goes to the Spark side, e.g. DATA_PROFILE_ARGS="--tables clean.daily_ohlcv".
+profile:
+	@python3 benchmarks/profile/run.py $(DATA_PROFILE_ARGS)
+	@$(COMPOSE) run --rm --no-deps -T -v "$(CURDIR)/benchmarks:/work/benchmarks" \
+	  dashboard python /work/benchmarks/profile/plots.py --results-dir /work/benchmarks/results
 
 counts:
 	@echo "== row counts per table"

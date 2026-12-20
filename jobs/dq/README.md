@@ -16,6 +16,15 @@ Chủ: Hồng Dương.
   `missing`, bảng đọc lỗi ở `errors`; job không dừng vì một bảng). Riêng raw `intraday_prices`
   có thêm `by_source` (số dòng theo `source`: `replay`, `vci`) và `by_date` (theo `trade_date` và
   `source`), để thấy nến realtime của producer tách khỏi dữ liệu phát lại.
+- `data_profile.py` (`make profile`, V10): chỉ đọc, thống kê mọi bảng clean/curated đang có:
+  số dòng, số cột và số cột giá trị (bỏ khoá, phân vùng, meta, nhãn), dung lượng (byte Parquet và
+  dung lượng chiếm thật gồm replication), tỷ lệ null từng cột, số dòng theo năm, theo nguồn
+  (`source`/`feed`/`series_id`), số dòng mỗi mã (min, trung vị, max, trung bình) và số mã theo
+  ngành ICB cấp 2. Bảng clean đọc dưới khoá đọc như DQ. `benchmarks/profile/run.py` ghi
+  `benchmarks/results/data_profile_<ts>.json` và `.csv` (dạng dài: table, section, key, metric,
+  value); `benchmarks/profile/plots.py` (image dashboard) vẽ `summary_data_by_year.png`,
+  `summary_data_per_symbol.png`, `summary_data_industry.png`. Chỉ một phần:
+  `make profile DATA_PROFILE_ARGS="--tables clean.daily_ohlcv"`.
 
 ## Khoá đọc: DQ và job clean chạy cùng lúc được
 
