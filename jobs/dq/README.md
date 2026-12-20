@@ -13,7 +13,9 @@ Chủ: Hồng Dương.
   "DQ các bảng batch" bên dưới.
 - `table_counts.py` (`make counts`): một dòng JSON với số dòng, ngày đầu/cuối và số mã/chuỗi phân
   biệt của mọi bảng raw/clean/curated trong contract đang có trên HDFS (bảng chưa có nằm ở
-  `missing`, bảng đọc lỗi ở `errors`; job không dừng vì một bảng).
+  `missing`, bảng đọc lỗi ở `errors`; job không dừng vì một bảng). Riêng raw `intraday_prices`
+  có thêm `by_source` (số dòng theo `source`: `replay`, `vci`) và `by_date` (theo `trade_date` và
+  `source`), để thấy nến realtime của producer tách khỏi dữ liệu phát lại.
 
 ## Khoá đọc: DQ và job clean chạy cùng lúc được
 

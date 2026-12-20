@@ -9,19 +9,46 @@ metadata (bỏ file của batch hỏng); thư mục khác đọc kèm basePath (
 bỏ file tạm (`pathGlobFilter=*.parquet`), raw thêm mergeSchema. Bảng streaming có thư mục
 `_restored/` (khôi phục từ bản sao lưu, quyết định 21) thì đếm gộp gốc bảng với các thư mục đó.
 
+Bảng trong `BREAKDOWN` (raw intraday_prices) có thêm `by_source` (số dòng theo `source`, vd
+`replay`, `vci`) và `by_date` (số dòng theo `trade_date` và `source`, ngày tăng dần): phân biệt
+dữ liệu phát lại với nến realtime của producer (V4).
+
 Chạy: spark-submit jobs/dq/table_counts.py
 """
 
 import json
 from datetime import datetime, timezone
 
-from stocklake.common.spark import get_spark
 from stocklake.contracts import ALL_SCHEMAS, table_path
 from stocklake.contracts.paths import DATA_LAYERS, RESTORED_DIR
 
 DATE_COLS = ("trade_date", "obs_date", "snapshot_date", "ingest_date")
 TS_COLS = ("bar_ts", "published_ts", "run_ts")
 KEY_COLS = ("symbol", "series_id")
+# (layer, bảng) -> (cột nguồn, cột ngày) để đếm thêm theo nguồn và theo ngày.
+BREAKDOWN = {("raw", "intraday_prices"): ("source", "trade_date")}
+
+
+def breakdown_from_rows(rows):
+    """Gom các dòng (ngày, nguồn, số dòng) thành `by_source` và `by_date`.
+
+    Nguồn hay ngày null ghi là None. `by_date` sắp theo ngày (None cuối) rồi theo nguồn.
+    """
+    by_source: dict = {}
+    by_date = []
+    for day, src, n in rows:
+        n = int(n)
+        by_source[src] = by_source.get(src, 0) + n
+        by_date.append({"date": None if day is None else str(day), "source": src, "rows": n})
+    by_date.sort(key=lambda r: (r["date"] is None, r["date"] or "", r["source"] or ""))
+    by_source = dict(sorted(by_source.items(), key=lambda kv: (kv[0] is None, kv[0] or "")))
+    return {"by_source": by_source, "by_date": by_date}
+
+
+def breakdown(df, source_col, date_col):
+    """Số dòng theo (ngày, nguồn) của một DataFrame, dạng `breakdown_from_rows`."""
+    rows = df.groupBy(date_col, source_col).count().collect()
+    return breakdown_from_rows((r[date_col], r[source_col], r["count"]) for r in rows)
 
 
 def _exists(spark, path):
@@ -77,10 +104,15 @@ def _count(spark, schema):
         )
     if key_col:
         out.update(distinct_col=key_col, distinct=int(r["distinct"] or 0))
+    cols_bd = BREAKDOWN.get((schema.layer, schema.name))
+    if cols_bd and set(cols_bd) <= cols:
+        out.update(breakdown(df, *cols_bd))
     return out
 
 
 def main():
+    from stocklake.common.spark import get_spark  # import muộn: test hàm thuần không cần pyspark
+
     spark = get_spark("table_counts")
     tables, missing, errors = [], [], []
     for schema in ALL_SCHEMAS:
