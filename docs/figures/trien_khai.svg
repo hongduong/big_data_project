@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="720" viewBox="0 0 1240 720" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+<title>Triển khai stocklake: 1 PC, 12 container Docker Compose</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a4a46"/></marker><marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a8982"/></marker></defs>
+<rect width="1240" height="720" fill="#ffffff"/>
+<text x="20" y="30" text-anchor="start" font-size="17" font-weight="700" fill="#1f1f1f">Triển khai: 1 PC chung, Docker Compose, 12 container (giới hạn RAM / CPU)</text>
+<rect x="20" y="50" width="1200" height="560" rx="10" fill="#fafaf8" stroke="#4a4a46" stroke-width="1.5"/>
+<text x="32" y="72" font-size="14" font-weight="700" fill="#4a4a46">PC chung: Ubuntu 26.04, 16 luồng CPU, 31GB RAM, 1 ổ NVMe; Docker Compose project stocklake, mạng bridge riêng</text>
+<rect x="40" y="85" width="790" height="125" rx="10" fill="#fafaf8" stroke="#6250d6" stroke-width="1.5"/>
+<text x="52" y="107" font-size="14" font-weight="700" fill="#6250d6">HDFS 3.3.6 (Java 8), replication 2</text>
+<rect x="55" y="120" width="180" height="74" rx="6" fill="#efedfb" stroke="#6250d6" stroke-width="1.5"/>
+<text x="145.0" y="144.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">namenode</text>
+<text x="145.0" y="161.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">1,5GB · 1 CPU</text>
+<text x="145.0" y="178.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">9870 UI/WebHDFS, 8020</text>
+<rect x="250" y="120" width="180" height="74" rx="6" fill="#efedfb" stroke="#6250d6" stroke-width="1.5"/>
+<text x="340.0" y="144.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">datanode1</text>
+<text x="340.0" y="161.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">1GB · 0,5 CPU</text>
+<text x="340.0" y="178.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">vol dn1_data, 9864</text>
+<rect x="445" y="120" width="180" height="74" rx="6" fill="#efedfb" stroke="#6250d6" stroke-width="1.5"/>
+<text x="535.0" y="144.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">datanode2</text>
+<text x="535.0" y="161.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">1GB · 0,5 CPU</text>
+<text x="535.0" y="178.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">vol dn2_data, 9865</text>
+<rect x="640" y="120" width="180" height="74" rx="6" fill="#efedfb" stroke="#6250d6" stroke-width="1.5"/>
+<text x="730.0" y="144.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">datanode3</text>
+<text x="730.0" y="161.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">1GB · 0,5 CPU</text>
+<text x="730.0" y="178.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">vol dn3_data, 9866</text>
+<rect x="850" y="120" width="170" height="74" rx="6" fill="#fff6e5" stroke="#eda100" stroke-width="1.5"/>
+<text x="935.0" y="144.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">kafka</text>
+<text x="935.0" y="161.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">2GB · 2 CPU</text>
+<text x="935.0" y="178.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">KRaft, 9094, vol kafka_data</text>
+<rect x="40" y="230" width="985" height="125" rx="10" fill="#fafaf8" stroke="#eb6834" stroke-width="1.5"/>
+<text x="52" y="252" font-size="14" font-weight="700" fill="#eb6834">Spark 3.5.9 standalone (Java 17, Python 3.10), image stocklake/spark</text>
+<rect x="55" y="265" width="180" height="74" rx="6" fill="#fdeee6" stroke="#eb6834" stroke-width="1.5"/>
+<text x="145.0" y="289.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">spark-master</text>
+<text x="145.0" y="306.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">1GB · 0,5 CPU</text>
+<text x="145.0" y="323.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">7077, UI 8080</text>
+<rect x="250" y="265" width="180" height="74" rx="6" fill="#fdeee6" stroke="#eb6834" stroke-width="1.5"/>
+<text x="340.0" y="289.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">spark-worker1</text>
+<text x="340.0" y="306.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">4GB · 2 CPU</text>
+<text x="340.0" y="323.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">executor 3g, profile w1</text>
+<rect x="445" y="265" width="180" height="74" rx="6" fill="#fdeee6" stroke="#eb6834" stroke-width="1.5"/>
+<text x="535.0" y="289.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">spark-worker2</text>
+<text x="535.0" y="306.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">4GB · 2 CPU</text>
+<text x="535.0" y="323.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">executor 3g, profile w2</text>
+<rect x="640" y="265" width="180" height="74" rx="6" fill="#fdeee6" stroke="#eb6834" stroke-width="1.5"/>
+<text x="730.0" y="289.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">spark-worker3</text>
+<text x="730.0" y="306.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">4GB · 2 CPU</text>
+<text x="730.0" y="323.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">executor 3g, profile w3</text>
+<rect x="835" y="265" width="180" height="74" rx="6" fill="#fdeee6" stroke="#eb6834" stroke-width="1.5"/>
+<text x="925.0" y="289.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">spark-driver</text>
+<text x="925.0" y="306.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">3GB · 2 CPU</text>
+<text x="925.0" y="323.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">spark-submit, UI 4040</text>
+<rect x="40" y="375" width="400" height="125" rx="10" fill="#fafaf8" stroke="#1baf7a" stroke-width="1.5"/>
+<text x="52" y="397" font-size="14" font-weight="700" fill="#1baf7a">Python 3.11 (python:3.11-slim)</text>
+<rect x="55" y="410" width="180" height="74" rx="6" fill="#eefaf3" stroke="#1baf7a" stroke-width="1.5"/>
+<text x="145.0" y="434.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">collector</text>
+<text x="145.0" y="451.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">1GB · 0,5 CPU</text>
+<text x="145.0" y="468.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">producer, replay, ingest</text>
+<rect x="250" y="410" width="180" height="74" rx="6" fill="#fbeef4" stroke="#c2447a" stroke-width="1.5"/>
+<text x="340.0" y="434.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">dashboard</text>
+<text x="340.0" y="451.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">1GB · 0,5 CPU</text>
+<text x="340.0" y="468.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">Streamlit, 8501</text>
+<rect x="460" y="395" width="560" height="105" rx="6" fill="#ffffff" stroke="#b9b8ae" stroke-width="1.5"/>
+<text x="740.0" y="426.6" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">Tổng giới hạn: 24,5GB RAM · 14 CPU (ngân sách ≤ 26GB, ≤ 14 CPU)</text>
+<text x="740.0" y="443.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">Đo thật lúc rỗi ~3GB; job thử 30 triệu dòng ~9GB; host còn trống thấp nhất 14,8GB</text>
+<text x="740.0" y="460.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">Volume có tên: nn_data, dn1-3_data, kafka_data, collector_state</text>
+<text x="740.0" y="477.6" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">Mọi cổng bind 127.0.0.1 (HOST_BIND), xem docs/bao_mat.md</text>
+<text x="40" y="530" text-anchor="start" font-size="12" font-weight="400" fill="#6b6a64">make up W=1|2|3 bật 1–3 worker (Compose profiles); make health kiểm 3 DataNode sống, 3 worker ALIVE, Kafka trả lời.</text>
+<text x="40" y="570" text-anchor="start" font-size="12" font-weight="400" fill="#6b6a64">Cùng một máy vật lý: 3 DataNode chung một ổ và page cache; chịu lỗi đo bằng dừng container, không phải mất máy.</text>
+<rect x="20" y="640" width="300" height="66" rx="6" fill="#eef4fb" stroke="#2a78d6" stroke-width="1.5"/>
+<text x="170.0" y="660.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">Máy thành viên (Mac)</text>
+<text x="170.0" y="677.5" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">SSH qua Tailscale, user dave</text>
+<text x="170.0" y="694.5" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">code, test nhẹ, rsync</text>
+<path d="M170,640 L170,612" fill="none" stroke="#4a4a46" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="180" y="628" text-anchor="start" font-size="12" font-weight="400" fill="#6b6a64">SSH / Tailscale</text>
+<rect x="560" y="640" width="300" height="66" rx="6" fill="#eef4fb" stroke="#2a78d6" stroke-width="1.5"/>
+<text x="710.0" y="660.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">Nguồn Internet</text>
+<text x="710.0" y="677.5" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">VCI, VNDirect, Yahoo, FRED, RSS</text>
+<text x="710.0" y="694.5" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">1 request/giây mỗi nguồn</text>
+<path d="M710,612 L710,640" fill="none" stroke="#8a8982" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<text x="720" y="628" text-anchor="start" font-size="12" font-weight="400" fill="#6b6a64">HTTPS từ collector ra ngoài</text>
+</svg>

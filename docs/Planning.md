@@ -96,6 +96,8 @@ Hai thay đổi so với bảng đề xuất trước nhờ kết quả mục 0:
 
 ### 2.1 Luồng dữ liệu
 
+Hình đã vẽ (20/12/2026, V11): [figures/kien_truc.svg](figures/kien_truc.svg) (luồng dữ liệu, công nghệ ở từng tầng) và [figures/trien_khai.svg](figures/trien_khai.svg) (1 PC, 12 container, tài nguyên). Sơ đồ mermaid dưới đây là bản lập kế hoạch ban đầu: nguồn bảng HTML CafeF và KBS CHƯA làm (hình ghi "chưa làm"); sinh lại hình bằng `python3 docs/figures/ve_hinh.py docs/figures`.
+
 ```mermaid
 flowchart LR
   subgraph Nguon[Nguồn]

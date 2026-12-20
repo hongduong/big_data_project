@@ -25,6 +25,7 @@ HDFS /data/raw ─► Spark ETL ─► /data/clean ─► Spark (SQL, DQ, MLlib)
 | Chạy từ đầu trên máy sạch (yêu cầu máy, lệnh `make` theo thứ tự, thời gian ước tính) | [docs/huong_dan_chay.md](docs/huong_dan_chay.md) |
 | Số liệu và danh sách biểu đồ cho báo cáo | [docs/ket_qua_bao_cao.md](docs/ket_qua_bao_cao.md) |
 | Kiến trúc, contracts, quyết định đã chốt, việc còn mở | [docs/Planning.md](docs/Planning.md) |
+| Hình kiến trúc và hình triển khai (1 PC, 12 container) | [docs/figures/kien_truc.svg](docs/figures/kien_truc.svg), [docs/figures/trien_khai.svg](docs/figures/trien_khai.svg) |
 | Từ điển dữ liệu 3 lớp | [docs/data_dictionary.md](docs/data_dictionary.md) |
 | Cách chạy từng bộ benchmark | `benchmarks/<bộ>/README.md` |
 
