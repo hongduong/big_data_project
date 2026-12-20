@@ -174,3 +174,84 @@ def test_run_loop_once_and_trading_hours(tmp_path):
     run_loop(["FPT"], state_path=state_path, client=client, producer=prod,
              now_fn=lambda: night, sleep=sleeps.append, max_iterations=3)  # fmt: skip
     assert len(client.calls) == calls_before and len(sleeps) == 3
+
+
+# --- Điểm vào jobs/streaming/intraday_producer.py (V4) ---
+
+
+def _load_job():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).parents[2] / "jobs/streaming/intraday_producer.py"
+    spec = importlib.util.spec_from_file_location("job_intraday_producer", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_job_group_vn30_va_symbols(monkeypatch):
+    job = _load_job()
+    seen = {}
+
+    def fake_run(symbols, once, interval_s):
+        seen.update(symbols=symbols, once=once, interval=interval_s)
+
+    monkeypatch.setattr(job, "run_intraday_producer", fake_run)
+    monkeypatch.setattr(job, "default_symbols", lambda group: [f"{group}-1", f"{group}-2"])
+    monkeypatch.setattr("sys.argv", ["x", "--group", "vn30", "--interval", "30"])
+    job.main()
+    assert seen == {"symbols": ["vn30-1", "vn30-2"], "once": False, "interval": 30.0}
+
+    monkeypatch.setattr("sys.argv", ["x", "--group", "vn30", "--symbols", "fpt, vnm"])
+    job.main()
+    assert seen["symbols"] == ["FPT", "VNM"]
+
+
+def test_job_sigterm_thoat_0_va_bi_chan_thoat_2(monkeypatch):
+    import os
+    import signal
+
+    import pytest
+
+    from stocklake.common.http import SourceBlockedError
+
+    job = _load_job()
+    monkeypatch.setattr(job, "default_symbols", lambda group: ["FPT"])
+    monkeypatch.setattr("sys.argv", ["x"])
+    old = signal.getsignal(signal.SIGTERM)
+    try:
+
+        def term(*_a, **_k):
+            os.kill(os.getpid(), signal.SIGTERM)
+
+        monkeypatch.setattr(job, "run_intraday_producer", term)
+        job.main()  # không ném lỗi, không exit
+
+        def blocked(*_a, **_k):
+            raise SourceBlockedError("vci 429", status=429)
+
+        monkeypatch.setattr(job, "run_intraday_producer", blocked)
+        with pytest.raises(SystemExit) as e:
+            job.main()
+        assert e.value.code == 2
+    finally:
+        signal.signal(signal.SIGTERM, old)
+
+
+def test_run_loop_mac_dinh_vci_1_request_moi_giay(tmp_path, monkeypatch):
+    import stocklake.sources.vci as vci
+
+    seen = {}
+
+    class Spy:
+        def __init__(self, max_per_second):
+            seen["rate"] = max_per_second
+
+        def minute_pages(self, *a, **k):
+            return []
+
+    monkeypatch.setattr(vci, "VciClient", Spy)
+    run_loop(["FPT"], once=True, state_path=tmp_path / "s.json", producer=FakeProducer(),
+             now_fn=lambda: NOW)  # fmt: skip
+    assert seen["rate"] == 1.0

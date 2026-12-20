@@ -19,6 +19,11 @@ REPLAY_RATE  ?= 2000
 REPLAY_GROUP ?= sample
 REPLAY_ARGS  ?=
 STREAM_ARGS  ?=
+# Realtime intraday producer (V4): runs in the background inside collector; log on the host.
+PRODUCE_GROUP ?= vn30
+PRODUCE_ARGS  ?=
+REALTIME_LOG_DIR ?= $(HOME)/logs/realtime
+PRODUCER_PID := /tmp/intraday_producer.pid
 # Lát 2: minute history (HIST_GROUP sample|vn30, or SYMBOLS=FPT,VNM) and intraday DQ.
 HIST_GROUP   ?= sample
 SYMBOLS      ?=
@@ -55,7 +60,7 @@ endif
 
 .PHONY: help build up down health topics smoke-kafka smoke-spark test lint docs stats clean-all \
         ingest-daily ingest-intraday-history regroup-intraday-history replay stream-intraday-once \
-        verify-replay etl-clean etl-clean-ref dq-intraday e2e-sample \
+        verify-replay etl-clean etl-clean-ref dq-intraday e2e-sample produce-intraday produce-intraday-stop \
         ingest-macro ingest-foreign-flow ingest-profile \
         rss-once stream-news-once dq dq-tables counts curated market-sql ml \
         bench-storage bench-scaleout bench-streaming bench-fault bench-fault-consumer bench-summary
@@ -83,6 +88,9 @@ help:
 	@echo "                     rewrite existing history files as one row group per VN month (no VCI)"
 	@echo "  replay [REPLAY_GROUP=sample|vn30]   replay REPLAY_DAYS days from raw/intraday_history to Kafka at REPLAY_RATE msg/s"
 	@echo "  stream-intraday-once   Kafka intraday_prices -> /data/raw/intraday_prices (availableNow)"
+	@echo "  produce-intraday [PRODUCE_GROUP=vn30|sample] [PRODUCE_ARGS=]   realtime VCI 1-minute producer"
+	@echo "                     in the background (polls during trading hours, 1 req/s); log REALTIME_LOG_DIR/<VN date>.log"
+	@echo "  produce-intraday-stop   stop that producer (SIGTERM; state keeps the last delivered bar)"
 	@echo "  verify-replay RUN_ID=.. EXPECTED=..   distinct raw records of a replay run == sent"
 	@echo "  etl-clean [CLEAN_ARGS=--full|'--dates D ...']   raw -> clean for daily and intraday bars"
 	@echo "                     (intraday is incremental: only months whose raw input changed)"
@@ -298,6 +306,35 @@ replay:
 stream-intraday-once:
 	@echo "== Kafka intraday_prices -> raw (availableNow, checkpoint on HDFS)"
 	@$(call spark_job,$(JOBS_DIR)/streaming/intraday_to_raw.py --available-now $(STREAM_ARGS))
+
+# Realtime producer (V4). The process runs inside collector (pid file PRODUCER_PID there); the
+# host-side `docker exec` client is detached with nohup and appends stdout+stderr to the log.
+# Refuses to start a second one. Stop with produce-intraday-stop, not by killing docker exec.
+produce-intraday:
+	@if docker exec collector sh -c 'test -f $(PRODUCER_PID) && kill -0 "$$(cat $(PRODUCER_PID))" 2>/dev/null'; then \
+	  echo "producer already running (pid $$(docker exec collector cat $(PRODUCER_PID)) in collector)" >&2; exit 1; \
+	fi
+	@mkdir -p $(REALTIME_LOG_DIR)
+	@log=$(REALTIME_LOG_DIR)/$$(TZ=Asia/Ho_Chi_Minh date +%F).log; \
+	echo "== $$(date -Is) start realtime producer group=$(PRODUCE_GROUP) $(PRODUCE_ARGS)" >> $$log; \
+	nohup docker exec collector sh -c 'echo $$$$ > $(PRODUCER_PID); exec python $(JOBS_DIR)/streaming/intraday_producer.py --group $(PRODUCE_GROUP) $(PRODUCE_ARGS)' \
+	  >> $$log 2>&1 < /dev/null & \
+	sleep 3; \
+	if docker exec collector sh -c 'kill -0 "$$(cat $(PRODUCER_PID))" 2>/dev/null'; then \
+	  echo "producer running (pid $$(docker exec collector cat $(PRODUCER_PID)) in collector), log $$log"; \
+	else echo "producer exited at once, see $$log" >&2; tail -n 20 $$log >&2; exit 1; fi
+
+produce-intraday-stop:
+	@if ! docker exec collector sh -c 'test -f $(PRODUCER_PID) && kill -0 "$$(cat $(PRODUCER_PID))" 2>/dev/null'; then \
+	  echo "no producer running in collector"; docker exec collector rm -f $(PRODUCER_PID); exit 0; \
+	fi
+	@docker exec collector sh -c 'kill -TERM "$$(cat $(PRODUCER_PID))"'
+	@for i in $$(seq 1 30); do \
+	  docker exec collector sh -c 'kill -0 "$$(cat $(PRODUCER_PID))" 2>/dev/null' || { \
+	    docker exec collector rm -f $(PRODUCER_PID); \
+	    echo "$$(date -Is) producer stopped" | tee -a $(REALTIME_LOG_DIR)/$$(TZ=Asia/Ho_Chi_Minh date +%F).log; exit 0; }; \
+	  sleep 1; \
+	done; echo "producer still running after 30 s" >&2; exit 1
 
 rss-once:
 	@echo "== RSS feeds -> Kafka market_news (collector)"

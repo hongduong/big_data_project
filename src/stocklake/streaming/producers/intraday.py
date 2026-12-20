@@ -6,6 +6,7 @@ collector_state, ghi nguyên tử). source = 'vci', replay_run_id = None.
 State của một mã chỉ tiến khi mọi bản tin của mã đó đã giao thành công.
 
 Giờ chạy: thứ 2–6, 09:00–11:30 và 13:00–15:00 giờ VN. Chưa có lịch nghỉ lễ.
+Gọi VCI tối đa 1 request/giây: rổ VN30 (30 mã) mất khoảng 30 giây mỗi lần poll.
 """
 
 from __future__ import annotations
@@ -200,7 +201,7 @@ def run_loop(
     if client is None:
         from stocklake.sources.vci import VciClient
 
-        client = VciClient(max_per_second=2.0)
+        client = VciClient(max_per_second=1.0)  # 1 request/giây mỗi nguồn (quyết định 3)
     if producer is None:
         from stocklake.streaming.producers.base import make_producer
 

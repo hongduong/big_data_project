@@ -8,7 +8,7 @@ Chủ: Tuyền.
 |---|---|---|
 | `send_sample.py` | collector | Gửi vài bản tin mẫu |
 | `replay.py` | collector | Phát lại nến phút từ HDFS `raw/intraday_history` (đọc theo chunk tháng; `--days 5` hoặc `--start/--end`, `--group sample\|vn30`, `--symbols`, `--rate`, `--run-id`; benchmark: `--topic`, `--max-messages`); in ReplayResult JSON |
-| `intraday_producer.py` | collector | Producer nến phút realtime VCI (`--once` hoặc vòng lặp trong giờ giao dịch) |
+| `intraday_producer.py` | collector | Producer nến phút realtime VCI (`--group sample\|vn30`, `--symbols`, `--interval`; `--once` hoặc vòng lặp trong giờ giao dịch). Chạy nền: `make produce-intraday` |
 | `intraday_to_raw.py` | spark-driver (spark-submit) | Kafka `intraday_prices` -> `/data/raw/intraday_prices` (`--available-now`, `--trigger`, `--metrics-file`; benchmark: `--topic`, `--output`, `--checkpoint`) |
 | `rss_producer.py` | collector | Producer tin tức RSS (vnexpress, cafef, vietstock) -> Kafka `market_news` (`--poll-seconds`, `--max-polls`, `--feeds`) |
 | `news_to_raw.py` | spark-driver (spark-submit) | Kafka `market_news` -> `/data/raw/market_news` (`--available-now`, `--trigger`, `--starting-offsets`) |
@@ -61,6 +61,57 @@ docker exec spark-driver pkill -TERM -f '^/usr/bin/python3 /opt/stocklake/jobs/s
 
 Không dùng Ctrl-C/SIGINT: handler SIGINT của PySpark gọi py4j trong lúc luồng chính đang chờ
 `awaitTermination` và thoát với lỗi `reentrant call` (dữ liệu vẫn đúng nhờ checkpoint).
+
+## Producer nến phút realtime (V4)
+
+`intraday_producer.py` poll VCI mỗi `--interval` giây (mặc định 60) trong giờ giao dịch (thứ 2–6,
+09:00–11:30 và 13:00–15:00 giờ VN, cộng 2 phút sau mỗi phiên); ngoài giờ chỉ ngủ. Mỗi lần poll gọi
+một request mỗi mã (30 nến gần nhất), giới hạn 1 request/giây, nên rổ VN30 mất khoảng 30 giây. Chỉ
+gửi nến đã đóng và mới hơn nến cuối đã giao (state `intraday_producer_state.json` trên volume
+`collector_state`); bản tin có `source = vci`, `replay_run_id = null`, cùng topic `intraday_prices`
+với replay. Chưa có lịch nghỉ lễ: ngày lễ producer vẫn poll nhưng không có nến mới.
+
+- Lỗi nguồn ở một mã (5xx, dữ liệu hỏng): bỏ qua mã đó ở lần poll này, log WARNING.
+- Nguồn chặn (429/403): producer dừng, log ERROR `nguồn chặn`, thoát mã 2. Không chạy lại trong
+  ngày; báo nhóm.
+- SIGTERM: dừng vòng lặp, thoát mã 0. Nến đã gửi nhưng chưa xác nhận giao sẽ gửi lại ở lần chạy
+  sau (state chưa tiến); job clean khử trùng theo (`symbol`, `bar_ts`).
+
+Chạy nền trên PC (process sống trong container collector, pid ở `/tmp/intraday_producer.pid` của
+container; log nối vào file trên host):
+
+```
+make produce-intraday                          # mặc định PRODUCE_GROUP=vn30 (30 mã)
+make produce-intraday PRODUCE_GROUP=sample     # 10 mã mẫu
+make produce-intraday PRODUCE_ARGS="--symbols FPT,VNM"
+make produce-intraday-stop                     # SIGTERM, chờ tối đa 30 giây
+```
+
+- Log: `~/logs/realtime/<ngày VN>.log` (`REALTIME_LOG_DIR` để đổi). Mỗi lần poll một dòng
+  `Intraday poll: gửi N, giao N, lỗi N`.
+- `make produce-intraday` từ chối chạy khi đã có producer; nếu process thoát ngay (vd thiếu
+  Kafka) thì in 20 dòng log cuối và trả mã 1.
+- Dừng bằng `make produce-intraday-stop`, không kill lệnh `docker exec` trên host (process trong
+  container vẫn chạy).
+
+### Một phiên giao dịch
+
+| Giờ VN | Việc | Lệnh |
+|---|---|---|
+| trước 8:45 | Bật cụm, kiểm sức khoẻ | `make up && make health` |
+| 8:45–8:55 | Bật producer (ngoài giờ chỉ ngủ, chưa gọi VCI) | `make produce-intraday` |
+| 9:20 | Kiểm log có dòng `Intraday poll: gửi N` với N > 0 (HOSE khớp định kỳ mở cửa tới 9:15, nến có thể bắt đầu từ đó), không có `nguồn chặn` | `tail -n 20 ~/logs/realtime/$(date +%F).log` |
+| 11:35, 13:05 | Kiểm log nghỉ trưa không có lỗi, phiên chiều chạy lại | như trên |
+| sau 15:05 | Dừng producer | `make produce-intraday-stop` |
+| sau 15:05 | Kafka -> raw (checkpoint thật, không xoá) | `make stream-intraday-once` |
+| sau đó | Đếm: `raw.intraday_prices` có `by_date` ngày hôm nay, `source = vci` | `make counts` |
+
+- Dự kiến: 30 mã × ~270 nến ≈ 8.000 dòng `vci` mỗi phiên (mã thanh khoản thấp có thể thiếu phút).
+- `make stream-intraday-once` báo `SinkCheckpointMismatch`: dừng, báo nhóm (quyết định 21); không
+  xoá hay tạo mới `/checkpoints/intraday_to_raw`.
+- Không chạy `make e2e-sample` trong ngày chạy producer (phát lại thêm vào raw thật).
+- Sau phiên chính thức: `make etl-clean` rồi `make dq-intraday` (rủi ro R8: nến realtime vào
+  `clean/intraday_1m`).
 
 ## Tin tức RSS
 
