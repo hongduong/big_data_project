@@ -309,8 +309,7 @@ big_data_project/
 │   │   ├── producers/          #   intraday, rss (gọi nguồn qua sources), replay (đọc raw/intraday_history)
 │   │   └── sinks/              #   Kafka → raw
 │   ├── etl/                    # Hùng Dương
-│   │   ├── raw_to_clean/
-│   │   └── compaction/
+│   │   └── raw_to_clean/       #   cũng là bước compaction (mục 5(a))
 │   ├── dq/                     # Hồng Dương
 │   │   ├── checks/             #   5 nhóm kiểm tra
 │   │   └── report.py
@@ -483,6 +482,7 @@ Batch collector ghi `raw` theo từng lô, đặt tên file theo (`source`, `sym
 - **Chọn:** nến ngày phân vùng theo `year`, sắp xếp theo `symbol` trong file để tận dụng thống kê row group của Parquet. Nến phút phân vùng theo `year`, `month`.
 - Phương án `year`/`symbol` vẫn được dựng trong bài đo storage làm đối chứng.
 - **Compaction:** Structured Streaming ghi danh sách file vào `_spark_metadata`, nên không gom file tại thư mục streaming đang ghi. `raw` do streaming ghi (riêng `intraday_history` do collector ghi theo file symbol-năm); job batch đọc `raw`, ghi sang `clean` đã gom file. Bài đo trước/sau compaction so `raw` với `clean`.
+  - Không có job compaction riêng (20/12/2026, V8): compaction chính là job raw → clean, ghi lại `raw` nhiều file nhỏ thành `clean` ít file (nến phút một file mỗi tháng, nến ngày theo năm). Module stub `stocklake.etl.compaction` (chỉ `NotImplementedError`) đã xoá. Không gom file tại chỗ ở `clean` vì job clean đã ghi đè theo tháng/năm.
 - **Không dựng lại toàn bộ `clean/intraday_1m` mỗi lần:** job lưu trạng thái `_build_state.json` cạnh bảng (fingerprint từng tháng: số dòng, tổng volume, checksum). Tháng ứng viên là tháng có thư mục raw (`source=*/year=*`, `trade_date=*`) có mtime mới hơn mốc lần trước (trừ hao 900 giây); chỉ tháng ứng viên được tính lại fingerprint và chỉ tháng có fingerprint đổi mới được ghi đè. Thiếu/hỏng trạng thái thì chạy full; `--full`, `--dates` để ép.
 - **Đọc/ghi `clean` cùng lúc:** job ghi `clean` và job đọc (DQ) phối hợp qua file khoá trên HDFS (`/locks/clean.<bảng>/writer.lock`, `reader-<id>.lock`): ghi độc quyền, đọc chung, bên ghi được ưu tiên, khoá tự hết hạn khi job chết. Dashboard không giữ khoá, chỉ đọc lại một lần khi lỗi.
 

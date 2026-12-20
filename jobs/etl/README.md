@@ -2,7 +2,8 @@
 
 Chủ: Hùng Dương.
 
-Điểm vào mỏng cho job raw -> clean và compaction.
+Điểm vào mỏng cho job raw -> clean. Compaction chính là các job này: đọc raw nhiều file nhỏ, ghi
+clean thành ít file lớn (Planning mục 5(a)); không có job compaction riêng.
 
 ## intraday_raw_to_clean
 
