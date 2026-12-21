@@ -4,7 +4,7 @@
 #   make health -> danh sách mã HOSE (clean company_profile) -> nến ngày 412 mã + VNINDEX, VN30
 #   -> khối ngoại 412 mã + VNINDEX -> vĩ mô -> raw->clean (tăng dần) -> clean bảng tham chiếu
 #   -> DQ -> curated -> make counts.
-# Mỗi lần tải lấy N ngày gần nhất (--days, mặc định 5) để bù ngày lỡ; job ingest lưu state và ghi
+# Nến ngày lấy từ N ngày gần nhất (--days, mặc định 5; job lấy trọn năm chứa ngày đó) để bù ngày lỡ; job ingest lưu state và ghi
 # đè theo khoá nên chạy lại cùng ngày không đổi số dòng clean. Nguồn gọi 1 request/giây.
 #
 # Dùng:
@@ -136,9 +136,13 @@ else
 fi
 
 soft_step ingest-daily make ingest-daily INGEST_ARGS="--symbols $SYMS,VNINDEX,VN30 --start $START"
-soft_step ingest-foreign-flow make ingest-foreign-flow \
-  FLOW_ARGS="--symbols $SYMS,VNINDEX --start $START"
-soft_step ingest-macro make ingest-macro MACRO_ARGS="--start $START"
+# Khối ngoại và vĩ mô KHÔNG nhận --start: hai collector này ghi đè cả file (mỗi mã-năm, mỗi
+# chuỗi) bằng đúng khoảng vừa lấy, nên phải lấy lại từ đầu lịch sử (mặc định của job: khối
+# ngoại từ 30/08/2018, ~3 request/mã; vĩ mô từ 01/01/2015, 1 request/chuỗi). Truyền --start
+# ngắn sẽ cắt file còn vài ngày (lượt 21/12/2026). Chỉ nến ngày lấy theo năm nên dùng được START.
+soft_step ingest-foreign-flow make ingest-foreign-flow FLOW_ARGS="--symbols $SYMS,VNINDEX"
+# FRED trả 403 ở lượt 21/12/2026: dừng gọi FRED (chỉ Yahoo) cho tới khi nhóm quyết định.
+soft_step ingest-macro make ingest-macro MACRO_ARGS="--sources yahoo"
 step etl-clean make etl-clean
 step etl-clean-ref make etl-clean-ref
 step dq make dq

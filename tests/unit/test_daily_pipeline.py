@@ -41,6 +41,10 @@ def test_dry_run_du_buoc_dung_thu_tu_va_co_log(tmp_path):
     ]  # fmt: skip
     assert "--start 2026-12-16" in p.stdout
     assert ",VNINDEX,VN30 --start" in p.stdout
+    # Khối ngoại và vĩ mô ghi đè cả file: không được cắt bằng --start (lỗi lượt 21/12/2026).
+    flow = next(ln for ln in p.stdout.splitlines() if "make ingest-foreign-flow" in ln)
+    macro = next(ln for ln in p.stdout.splitlines() if "make ingest-macro" in ln)
+    assert "--start" not in flow and "--start" not in macro
     assert "XONG" not in p.stdout  # dry-run không chạy bước nào
     logs = list((tmp_path / "cron").glob("daily_*.log"))
     assert len(logs) == 1
