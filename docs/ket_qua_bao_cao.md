@@ -73,6 +73,11 @@ Dòng replay có `replay_run_id` riêng và không đi vào clean nến phút: c
   (5,59 triệu nến phút), Xây dựng & Vật liệu 54, Hàng hoá và dịch vụ công nghiệp 47.
 - Nến phút theo năm: 2023 2,71 triệu (từ tháng 9), 2024 8,53 triệu, 2025 8,76 triệu, 2026 6,93 triệu.
 
+Chạy lại 21/12/2026 sau V4, V6 và khôi phục (`data_profile_20261221T161500Z`, 3 biểu đồ `summary_data_*`
+vẽ lại): clean `daily_ohlcv` 1.059.488 dòng (trung vị 2.964,5 dòng/mã), `foreign_flow` 798.116 (trung vị
+2.074), `intraday_1m` 26.927.329 (40 file), `macro_daily` 29.708, curated `symbol_daily_features` 951.471,
+`market_daily` 2.987. Bảng trên giữ số 20/12.
+
 ### 1.3 Realtime với nguồn thật (V4, phiên 21/12/2026)
 
 Nguồn số: `~/logs/realtime/2026-12-21.log`, `~/logs/realtime/cron.log` trên PC và
@@ -101,10 +106,35 @@ Số bản tin gửi vào Kafka bằng đúng số dòng raw (6.187): không m�
 
 | Chỉ số | Giá trị |
 |---|---|
-| Mã thoát, thời gian chạy | … |
-| clean `daily_ohlcv`: ngày cuối, số dòng | … (trước: 2026-11-30, 1.053.391) |
-| clean `foreign_flow`: số dòng | … (trước: 791.508) |
-| Lỗi 429/403 | … |
+| Mã thoát, thời gian chạy | 5 (xong, có bước tải lỗi: `ingest-macro`), 18:00:01 → 18:24:08 (24 phút) |
+| clean `daily_ohlcv`: ngày cuối, số dòng | 2026-12-21, 1.059.488 (trước: 2026-11-30, 1.053.391); raw 1.133.943. Nguồn điều chỉnh giá một số mã (vd AFX hệ số 0,769), job tự lấy lại các năm cũ của mã đó |
+| clean `foreign_flow`: số dòng | 798.116 sau khi khôi phục (trước: 791.508; +6.608 = 413 mã × 16 phiên 01–21/12) |
+| Lỗi 429/403 | 1: FRED trả 403 (chuỗi DGS10), job tự dừng gọi FRED. Pipeline đã bỏ FRED cho tới khi nhóm quyết định |
+
+**Sự cố của lượt đầu và cách khôi phục (21/12/2026).** Script truyền `--start` (5 ngày gần nhất) cho cả
+khối ngoại và vĩ mô, mà hai collector này ghi đè nguyên file bằng khoảng vừa lấy. 413 file
+`foreign_flow/year=2026` chỉ còn 16–21/12 (791.508 → 702.006 dòng) và 6 file Yahoo của `macro_daily`
+chỉ còn 3–4 dòng (raw 29.995 → 11.942). Nến ngày không bị vì collector luôn lấy trọn năm. Khôi phục
+(nhóm duyệt): sửa script (`183ba5c`, hai bước này không nhận `--start`), chép lại đúng 419 file từ bản
+sao lưu 20/12, tải lại khối ngoại 413 mã từ 30/08/2018 (1.154 request, 1.207 giây, 0 lỗi 429/403) và 6
+chuỗi Yahoo từ 2015, rồi `make etl-clean-ref curated dq counts profile`. So từng file với bản sao lưu:
+không file nào ít dòng hơn.
+
+| Bảng | 20/12 (trước lượt V6) | Sau lượt V6 lỗi | Sau khôi phục |
+|---|---:|---:|---:|
+| raw/clean `foreign_flow` | 791.508 | 702.006 | 798.116 |
+| raw `macro_daily` | 29.995 | 11.942 | 30.091 |
+| clean `macro_daily` | 29.612 | 11.559 | 29.708 |
+| clean `daily_ohlcv` | 1.053.391 | 1.059.488 | 1.059.488 |
+| curated `symbol_daily_features` | 945.404 | 951.471 | 951.471 (dựng lại từ dữ liệu đủ) |
+| curated `market_daily` | 2.972 | 2.987 | 2.987 |
+
+DQ sau khôi phục (`counts_20261221T161400Z.json`): `dq-tables-20261221T161132-44e41d` đạt 10/10 kiểm có
+ngưỡng. `dq-intraday-20261221T161238-dd7329` đạt 5/8; ba kiểm không đạt đều do nến phút: lịch giao dịch
+nay có 01–21/12 nhưng nến phút chỉ có 21/12 của 30 mã VN30 (`intraday_day_coverage_ratio` 0,9978 so với
+0,998; `intraday_symbol_coverage_ratio_min` 0,9385 so với 0,98), và nến ngày vừa được nguồn điều chỉnh
+giá trong khi nến phút lịch sử chưa lấy lại (`intraday_close_symbols_fixed_ratio_run_unexplained` 16 so
+với 0). Ngưỡng giữ nguyên; hết khi nạp lại nến phút 01–20/12 (`make ingest-intraday-history`).
 
 ## 2. Benchmark
 
@@ -278,9 +308,9 @@ File PNG trong `benchmarks/results/`; danh sách nguồn từng hình ở `summa
 | `summary_dq_history_20261129.png` | Số kiểm đạt/không đạt qua 17 lượt DQ (24–29/11). Dùng hình này cho báo cáo | `curated/dq_report` trước khi xoá volume ngày 30/11, không vẽ lại được |
 | `summary_dq_history.png` | Như trên, chỉ các lượt còn trên HDFS (hiện 2 lượt ngày 30/11) | `curated/dq_report` |
 | `summary_ml.png` | Accuracy, F1-macro, AUC theo kịch bản | `curated/ml_results` |
-| `summary_data_by_year.png` | Số dòng clean theo năm (nến ngày, nến phút, khối ngoại, tin) | `data_profile_20261220T060826Z` (`make profile`) |
-| `summary_data_per_symbol.png` | Phân bố số dòng mỗi mã | `data_profile_20261220T060826Z` |
-| `summary_data_industry.png` | Số mã theo ngành ICB cấp 2 | `data_profile_20261220T060826Z` |
+| `summary_data_by_year.png` | Số dòng clean theo năm (nến ngày, nến phút, khối ngoại, tin) | `data_profile_20261221T161500Z` (`make profile`) |
+| `summary_data_per_symbol.png` | Phân bố số dòng mỗi mã | `data_profile_20261221T161500Z` |
+| `summary_data_industry.png` | Số mã theo ngành ICB cấp 2 | `data_profile_20261221T161500Z` |
 | `summary_ml_guard.png` | Số dòng bộ kiểm rò rỉ bắt được theo kịch bản | `curated/ml_leakage_guard` |
 
 Dashboard Streamlit (`http://<HOST_BIND>:8501`, 7 trang) hiển thị cùng các số này để chụp màn hình.
