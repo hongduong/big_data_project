@@ -75,8 +75,8 @@ Dòng replay có `replay_run_id` riêng và không đi vào clean nến phút: c
 
 ### 1.3 Realtime với nguồn thật (V4, phiên 21/12/2026)
 
-> Chỗ trống `…` điền sau phiên. Nguồn số: `~/logs/realtime/2026-12-21.log`,
-> `~/logs/realtime/cron.log` và `make counts` sau 15:05.
+Nguồn số: `~/logs/realtime/2026-12-21.log`, `~/logs/realtime/cron.log` trên PC và
+`benchmarks/results/counts_20261221T082021Z.json` (`make counts` 15:20).
 
 Producer gọi VCI 1 request/giây (`make produce-intraday`, nhóm VN30), cron tự bật lúc 8:55 và tắt
 lúc 15:05 thứ 2–6 (`conf/cron/stocklake.cron`). Tắt xong, cron chạy `make stream-intraday-once`
@@ -84,13 +84,15 @@ lúc 15:05 thứ 2–6 (`conf/cron/stocklake.cron`). Tắt xong, cron chạy `ma
 
 | Chỉ số | Giá trị |
 |---|---|
-| Thời gian producer chạy | … → … |
-| Số lượt poll / bản tin gửi vào Kafka | … / … |
-| Lỗi 429/403 | … |
-| raw `intraday_prices`, `source=vci`, `trade_date=2026-12-21` | … dòng, … mã |
-| `stream-intraday-once` sau phiên | rc …, … batch, … dòng, không `SinkCheckpointMismatch` |
-| clean `intraday_1m` sau `make etl-clean` | … dòng (… so với 26.921.142) |
-| `make dq-intraday` | … |
+| Thời gian producer chạy | 8:55:01 → 15:05:01 (cron bật và tắt đúng giờ) |
+| Số lượt poll / bản tin gửi vào Kafka | 274 / 6.187 (poll đầu có nến lúc 9:16; lỗi giao Kafka 0) |
+| Lỗi 429/403 | 0 |
+| raw `intraday_prices`, `source=vci`, `trade_date=2026-12-21` | 6.187 dòng, 30 mã (trung bình 206 nến/mã), 2 file |
+| `stream-intraday-once` sau phiên | 2 batch, 6.187 dòng, không `SinkCheckpointMismatch` |
+| clean `intraday_1m` sau `make etl-clean` | 26.927.329 dòng (+6.187 so với 26.921.142, toàn bộ từ `vci`), dựng lại tháng 2026-12, 41,7 giây |
+| `make dq-intraday` (`dq-intraday-20261221T082250-250038`) | 20/21 kiểm đạt. `intraday_days_outside_calendar` = 30 không đạt (ngưỡng 0): lịch giao dịch suy từ nến ngày VNINDEX, lúc đó mới tới 30/11, nên 30 (mã, ngày) của 21/12 nằm ngoài lịch. Chạy lại sau lượt V6 18:00 (mục 1.4) |
+
+Số bản tin gửi vào Kafka bằng đúng số dòng raw (6.187): không mất, không trùng.
 
 ### 1.4 Pipeline ngày bằng cron (V6)
 

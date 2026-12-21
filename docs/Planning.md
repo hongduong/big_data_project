@@ -880,15 +880,15 @@ Số đo và file nguồn: `docs/ket_qua_bao_cao.md`.
 |---|---|---|
 | V1, V2 | Xong | `storage-20261220T063824Z` (chính thức, 3 vòng), mục 2.1b |
 | V3 | Xong | `summary_storage_format.png`, `summary_storage_codec.png` |
-| V4 | Đã cài cron (8:55 bật, 15:05 tắt rồi `stream-intraday-once`), phiên đầu 21/12 | Mục 1.3 (chờ số) |
-| V5 | Xong | `make counts` 20/12: raw `intraday_prices` 1.048.350 dòng, toàn `source=replay` |
+| V4 | Xong phiên 21/12 (cron 8:55 bật, 15:05 tắt rồi `stream-intraday-once`) | Mục 1.3: 6.187 nến `vci`, 30 mã, 0 lỗi 429/403 |
+| V5 | Xong | `counts_20261221T082021Z.json`: raw `intraday_prices` replay 1.048.350, vci 6.187 |
 | V6 | Đã cài cron 18:00 thứ 2–6, lượt đầu 21/12 | Mục 1.4 (chờ số) |
 | V7 | Xong | `dq_report_20261130.*`, `ml_results_ml-20261130T163149-116db1.*`, `ml_leakage_guard_*` |
 | V8 | Xong | Bỏ stub compaction |
 | V9 | Xong | `streaming-20261220T065550Z`, mục 2.3b |
 | V10 | Xong, chạy lại sau V4/V6 | `data_profile_20261220T060826Z`, mục 1.2 |
 | V11 | Xong | `docs/figures/kien_truc.svg`, `trien_khai.svg` |
-| V12 | Xong, thay file `intraday_prices` bằng `source=vci` sau V4 | `data_sample/` (3,3MB) |
+| V12 | Xong | `data_sample/` (3,4MB), file `intraday_prices` là `source=vci` ngày 21/12 |
 | V13 | Xong | `docs/bao_mat.md` |
 | V14 | Xong phần không cần V4 | Mục 1.3, 1.4 của `ket_qua_bao_cao.md` còn chỗ trống |
 | V15 | Xong phần không cần V4 (`make test` 1019 qua, `ruff` sạch, `make docs` không đổi từ điển) | `counts_20261220T104611Z.json` (19 bảng, thiếu `curated.benchmark_results`), `fsck /data` HEALTHY (10.405 file, 0 block thiếu), sao lưu `~/backups/stocklake-20261220/`; còn: counts và sao lưu raw streaming sau V4 |
