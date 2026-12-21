@@ -73,10 +73,11 @@ Dòng replay có `replay_run_id` riêng và không đi vào clean nến phút: c
   (5,59 triệu nến phút), Xây dựng & Vật liệu 54, Hàng hoá và dịch vụ công nghiệp 47.
 - Nến phút theo năm: 2023 2,71 triệu (từ tháng 9), 2024 8,53 triệu, 2025 8,76 triệu, 2026 6,93 triệu.
 
-Chạy lại 21/12/2026 sau V4, V6 và khôi phục (`data_profile_20261221T161500Z`, 3 biểu đồ `summary_data_*`
-vẽ lại): clean `daily_ohlcv` 1.059.488 dòng (trung vị 2.964,5 dòng/mã), `foreign_flow` 798.116 (trung vị
-2.074), `intraday_1m` 26.927.329 (40 file), `macro_daily` 29.708, curated `symbol_daily_features` 951.471,
-`market_daily` 2.987. Bảng trên giữ số 20/12.
+Chạy lại 21/12/2026 sau V4, V6, khôi phục và tải bù nến phút (`data_profile_20261221T165611Z`, 3 biểu
+đồ `summary_data_*` vẽ lại): clean `daily_ohlcv` 1.059.488 dòng (trung vị 2.964,5 dòng/mã),
+`foreign_flow` 798.116 (trung vị 2.074), `intraday_1m` 27.356.534 (40 file, 357,1MB; dòng/mã 340 /
+43.990 / 188.494), `macro_daily` 29.708, curated `symbol_daily_features` 951.471, `market_daily` 2.987.
+Bảng trên giữ số 20/12.
 
 ### 1.3 Realtime với nguồn thật (V4, phiên 21/12/2026)
 
@@ -135,6 +136,26 @@ nay có 01–21/12 nhưng nến phút chỉ có 21/12 của 30 mã VN30 (`intrad
 0,998; `intraday_symbol_coverage_ratio_min` 0,9385 so với 0,98), và nến ngày vừa được nguồn điều chỉnh
 giá trong khi nến phút lịch sử chưa lấy lại (`intraday_close_symbols_fixed_ratio_run_unexplained` 16 so
 với 0). Ngưỡng giữ nguyên; hết khi nạp lại nến phút 01–20/12 (`make ingest-intraday-history`).
+
+**Tải bù nến phút 01–21/12 (21/12/2026, 23:36–23:50, nhóm duyệt).** `make ingest-intraday-history`
+cho 412 mã (thử FPT trước): 560 request, 782 giây, 0 lỗi 429/403, 0 mã lỗi. 16 mã có điều chỉnh giá
+(AFX, AMY, BID, DMX, DPR, DRL, GDT, MSB, NLG, SJS, SPM, THG, TRA, TV2, VHC, VNM), job tự lấy lại các
+năm cũ của các mã này. So từng file với bản sao lưu 20/12: 1.607 file, không file nào ít dòng hơn.
+raw `intraday_history` 26.921.142 → 27.356.534 dòng (+435.392); clean `intraday_1m` 26.927.329 →
+27.356.534. Ngày 21/12, nến lịch sử thay cho nến realtime theo thứ tự ưu tiên của lớp clean (raw
+`intraday_prices` vẫn giữ 6.187 dòng `vci`). `dq-intraday-20261221T165352-c147dd`: 8/8 kiểm có ngưỡng
+đạt (`counts_20261221T165530Z.json`).
+
+**Lượt cron 22/12/2026 18:00 (script đã sửa).** Điền sau lượt chạy; log `~/logs/cron/daily_20261222_*.log`.
+
+| Chỉ số | Giá trị |
+|---|---|
+| Mã thoát, thời gian chạy | … |
+| Lỗi 429/403 | … |
+| raw/clean `foreign_flow` (không được giảm so với 798.116) | … |
+| raw `macro_daily` (không được giảm so với 30.091) | … |
+| clean `daily_ohlcv`: ngày cuối, số dòng | … (trước: 2026-12-21, 1.059.488) |
+| DQ bảng / nến phút | … |
 
 ## 2. Benchmark
 
@@ -308,9 +329,9 @@ File PNG trong `benchmarks/results/`; danh sách nguồn từng hình ở `summa
 | `summary_dq_history_20261129.png` | Số kiểm đạt/không đạt qua 17 lượt DQ (24–29/11). Dùng hình này cho báo cáo | `curated/dq_report` trước khi xoá volume ngày 30/11, không vẽ lại được |
 | `summary_dq_history.png` | Như trên, chỉ các lượt còn trên HDFS (hiện 2 lượt ngày 30/11) | `curated/dq_report` |
 | `summary_ml.png` | Accuracy, F1-macro, AUC theo kịch bản | `curated/ml_results` |
-| `summary_data_by_year.png` | Số dòng clean theo năm (nến ngày, nến phút, khối ngoại, tin) | `data_profile_20261221T161500Z` (`make profile`) |
-| `summary_data_per_symbol.png` | Phân bố số dòng mỗi mã | `data_profile_20261221T161500Z` |
-| `summary_data_industry.png` | Số mã theo ngành ICB cấp 2 | `data_profile_20261221T161500Z` |
+| `summary_data_by_year.png` | Số dòng clean theo năm (nến ngày, nến phút, khối ngoại, tin) | `data_profile_20261221T165611Z` (`make profile`) |
+| `summary_data_per_symbol.png` | Phân bố số dòng mỗi mã | `data_profile_20261221T165611Z` |
+| `summary_data_industry.png` | Số mã theo ngành ICB cấp 2 | `data_profile_20261221T165611Z` |
 | `summary_ml_guard.png` | Số dòng bộ kiểm rò rỉ bắt được theo kịch bản | `curated/ml_leakage_guard` |
 
 Dashboard Streamlit (`http://<HOST_BIND>:8501`, 7 trang) hiển thị cùng các số này để chụp màn hình.
