@@ -100,6 +100,10 @@ lúc 15:05 thứ 2–6 (`conf/cron/stocklake.cron`). Tắt xong, cron chạy `ma
 
 Số bản tin gửi vào Kafka bằng đúng số dòng raw (6.187): không mất, không trùng.
 
+Phiên thứ hai, 22/12/2026 (cron tự chạy, 8:55:01 → 15:05:01): 274 lượt poll, gửi 6.133 nến, lỗi giao 0,
+0 lỗi 429/403; `stream-intraday-once` 2 batch, 6.133 dòng, không `SinkCheckpointMismatch`. raw
+`intraday_prices` `source=vci` 12.320 dòng (= 6.187 + 6.133).
+
 ### 1.4 Pipeline ngày bằng cron (V6)
 
 `scripts/daily_pipeline.sh --days 5`, cron 18:00 thứ 2–6, cài cho user `dave` ngày 20/12/2026. Log:
@@ -146,16 +150,25 @@ raw `intraday_history` 26.921.142 → 27.356.534 dòng (+435.392); clean `intrad
 `intraday_prices` vẫn giữ 6.187 dòng `vci`). `dq-intraday-20261221T165352-c147dd`: 8/8 kiểm có ngưỡng
 đạt (`counts_20261221T165530Z.json`).
 
-**Lượt cron 22/12/2026 18:00 (script đã sửa).** Điền sau lượt chạy; log `~/logs/cron/daily_20261222_*.log`.
+**Lượt cron 22/12/2026 18:00 (script đã sửa).** Log `~/logs/cron/daily_20261222_180001.log`, số dòng ở
+`counts_20261222T113442Z.json`.
 
 | Chỉ số | Giá trị |
 |---|---|
-| Mã thoát, thời gian chạy | … |
-| Lỗi 429/403 | … |
-| raw/clean `foreign_flow` (không được giảm so với 798.116) | … |
-| raw `macro_daily` (không được giảm so với 30.091) | … |
-| clean `daily_ohlcv`: ngày cuối, số dòng | … (trước: 2026-12-21, 1.059.488) |
-| DQ bảng / nến phút | … |
+| Mã thoát, thời gian chạy | 0 (`== pipeline ngày xong`), 18:00:01 → 18:34:42 (34 phút 41 giây); khối ngoại 1.171 giây, nến ngày 427 giây |
+| Lỗi 429/403 | 0 |
+| raw/clean `foreign_flow` (không được giảm so với 798.116) | 798.529 (+413 = 413 mã × 1 phiên), 30/08/2018 → 22/12/2026 |
+| raw `macro_daily` (không được giảm so với 30.091) | 30.095 (+4); clean 29.712 (+4) |
+| clean `daily_ohlcv`: ngày cuối, số dòng | 2026-12-22, 1.059.860 (trước: 2026-12-21, 1.059.488); raw 1.134.315 |
+| clean `intraday_1m` | 27.362.667 (+6.133, nến realtime 22/12 của 30 mã VN30) |
+| curated `symbol_daily_features` / `market_daily` | 951.841 / 2.988, tới 22/12 |
+| DQ bảng / nến phút | `dq-tables-20261222T113055-9c5ad7` đạt 10/10; `dq-intraday-20261222T113202-9757ec` đạt 7/8 |
+
+Kiểm không đạt là `intraday_close_symbols_fixed_ratio_run_unexplained` = 1 (ngưỡng 0), do mã BMI: trong
+lượt này nguồn điều chỉnh giá BMI theo hệ số 0,9587, job nến ngày đã lấy lại các năm cũ, còn nến phút
+lịch sử vẫn là giá trước điều chỉnh (giá nến phút = 1,0431 lần nến ngày, 818 phiên). Pipeline ngày không
+tải nến phút lịch sử nên kiểm này sẽ không đạt mỗi khi có mã điều chỉnh giá, tới khi chạy
+`make ingest-intraday-history`. Ngưỡng giữ nguyên.
 
 ## 2. Benchmark
 
