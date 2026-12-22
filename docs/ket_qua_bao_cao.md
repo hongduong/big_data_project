@@ -79,6 +79,11 @@ Chạy lại 21/12/2026 sau V4, V6, khôi phục và tải bù nến phút (`dat
 43.990 / 188.494), `macro_daily` 29.708, curated `symbol_daily_features` 951.471, `market_daily` 2.987.
 Bảng trên giữ số 20/12.
 
+Chạy lại 22/12/2026 sau lượt cron V6 và tải bù nến phút 22/12 (`data_profile_20261222T131946Z`, biểu đồ vẽ
+lại từ lượt này): clean `daily_ohlcv` 1.059.860, `foreign_flow` 798.529, `intraday_1m` 27.384.896 (40 file,
+357,5MB; dòng/mã 340 / 44.027 / 188.717), `macro_daily` 29.712, curated `symbol_daily_features` 951.841,
+`market_daily` 2.988.
+
 ### 1.3 Realtime với nguồn thật (V4, phiên 21/12/2026)
 
 Nguồn số: `~/logs/realtime/2026-12-21.log`, `~/logs/realtime/cron.log` trên PC và
@@ -169,6 +174,12 @@ lượt này nguồn điều chỉnh giá BMI theo hệ số 0,9587, job nến n
 lịch sử vẫn là giá trước điều chỉnh (giá nến phút = 1,0431 lần nến ngày, 818 phiên). Pipeline ngày không
 tải nến phút lịch sử nên kiểm này sẽ không đạt mỗi khi có mã điều chỉnh giá, tới khi chạy
 `make ingest-intraday-history`. Ngưỡng giữ nguyên.
+
+**Tải bù nến phút 22/12 (22/12/2026, 20:00–20:20).** Chạy riêng BMI trước (3 request, tải lại đủ 4 năm
+theo hệ số 0,9587), rồi cả 412 mã: 525 request, 754 giây, 0 lỗi 429/403, 0 mã lỗi, không có mã điều chỉnh
+giá mới. So từng file với bản sao lưu 21/12: 1.607 file, không file nào mất hay ít dòng hơn. raw
+`intraday_history` 27.356.534 → 27.384.896 (+28.362); clean `intraday_1m` 27.362.667 → 27.384.896.
+`dq-intraday-20261222T131725-5aa2ab`: 8/8 kiểm có ngưỡng đạt (`counts_20261222T131916Z.json`).
 
 ## 2. Benchmark
 
