@@ -353,9 +353,9 @@ File PNG trong `benchmarks/results/`; danh sách nguồn từng hình ở `summa
 | `summary_dq_history_20261129.png` | Số kiểm đạt/không đạt qua 17 lượt DQ (24–29/11). Dùng hình này cho báo cáo | `curated/dq_report` trước khi xoá volume ngày 30/11, không vẽ lại được |
 | `summary_dq_history.png` | Như trên, chỉ các lượt còn trên HDFS (hiện 2 lượt ngày 30/11) | `curated/dq_report` |
 | `summary_ml.png` | Accuracy, F1-macro, AUC theo kịch bản | `curated/ml_results` |
-| `summary_data_by_year.png` | Số dòng clean theo năm (nến ngày, nến phút, khối ngoại, tin) | `data_profile_20261221T165611Z` (`make profile`) |
-| `summary_data_per_symbol.png` | Phân bố số dòng mỗi mã | `data_profile_20261221T165611Z` |
-| `summary_data_industry.png` | Số mã theo ngành ICB cấp 2 | `data_profile_20261221T165611Z` |
+| `summary_data_by_year.png` | Số dòng clean theo năm (nến ngày, nến phút, khối ngoại, tin) | `data_profile_20261222T131946Z` (`make profile`) |
+| `summary_data_per_symbol.png` | Phân bố số dòng mỗi mã | `data_profile_20261222T131946Z` |
+| `summary_data_industry.png` | Số mã theo ngành ICB cấp 2 | `data_profile_20261222T131946Z` |
 | `summary_ml_guard.png` | Số dòng bộ kiểm rò rỉ bắt được theo kịch bản | `curated/ml_leakage_guard` |
 
 Dashboard Streamlit (`http://<HOST_BIND>:8501`, 7 trang) hiển thị cùng các số này để chụp màn hình.
