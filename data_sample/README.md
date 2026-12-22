@@ -30,7 +30,7 @@ Endpoint là API JSON nội bộ của website công ty chứng khoán, không p
 
 | Bảng | Nguồn | Endpoint | Lệnh nạp vào HDFS |
 |---|---|---|---|
-| `daily_ohlcv` | VCI (Vietcap) | `POST https://trading.vietcap.com.vn/api/chart/OHLCChart/gap-chart` (`src/stocklake/sources/vci.py`) | `make ingest-foreign-flow` |
+| `daily_ohlcv` | VCI (Vietcap) | `POST https://trading.vietcap.com.vn/api/chart/OHLCChart/gap-chart` (`src/stocklake/sources/vci.py`) | `make ingest-daily` |
 | `intraday_history` | VCI (Vietcap) | Cùng endpoint, khung 1 phút. Có từ 11/09/2023 | `make ingest-intraday-history` |
 | `foreign_flow` | VNDirect finfo | `GET https://api-finfo.vndirect.com.vn/v4/foreigns` (`src/stocklake/sources/vndirect.py`) | `make ingest-foreign-flow` |
 | `intraday_prices` | Kafka topic `intraday_prices`: producer realtime gọi VCI, hoặc `make replay` từ `intraday_history` | Như trên | `make stream-intraday-once` (Spark, availableNow) |
