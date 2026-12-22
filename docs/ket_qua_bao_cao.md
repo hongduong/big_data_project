@@ -181,6 +181,36 @@ giá mới. So từng file với bản sao lưu 21/12: 1.607 file, không file n
 `intraday_history` 27.356.534 → 27.384.896 (+28.362); clean `intraday_1m` 27.362.667 → 27.384.896.
 `dq-intraday-20261222T131725-5aa2ab`: 8/8 kiểm có ngưỡng đạt (`counts_20261222T131916Z.json`).
 
+**Chạy lại cùng ngày (22/12/2026, 21:58–22:14).** Để kiểm chạy lại không đổi số dòng clean: sau lượt cron
+18:00 và tải bù nến phút, chạy `make counts` → `make daily` → `make counts`. `make daily` mã thoát 0, 14 phút
+48 giây, 0 lỗi 429/403, log `~/logs/cron/daily_20261222_215855.log`. DQ: `dq-tables-20261222T150955-cf5b2e`
+và `dq-intraday-20261222T151103-747a5a` đều đạt.
+
+| Bảng | Trước (`counts_20261222T145855Z.json`) | Sau (`counts_20261222T151433Z.json`) | Chênh |
+|---|---:|---:|---:|
+| clean `daily_ohlcv` | 1.059.860 | 1.059.860 | 0 |
+| clean `intraday_1m` | 27.384.896 | 27.384.896 | 0 |
+| clean `foreign_flow` | 798.529 | 798.529 | 0 |
+| clean `macro_daily` | 29.712 | 29.714 | **+2** |
+| clean `company_profile` | 412 | 412 | 0 |
+| clean `market_news` | 130 | 130 | 0 |
+| clean `trading_calendar` | 4.370 | 4.370 | 0 |
+| curated `market_daily` | 2.988 | 2.988 | 0 |
+| curated `symbol_daily_features` | 951.841 | 951.841 | 0 |
+| raw `macro_daily` | 30.095 | 30.097 | +2 |
+| curated `dq_report` (tăng là bình thường) | 555 | 672 | +117 |
+
+Các bảng raw khác không đổi. Kết quả: 8/9 bảng cần giữ nguyên không đổi; `macro_daily` tăng 2 dòng nên
+**chưa đạt tiêu chí "không bảng nào đổi số dòng"**. So raw với bản sao lưu lúc 21:55: hai dòng thêm là
+`^GSPC` và `^TNX` ngày 22/12. Lúc cron gọi Yahoo (18:26) thị trường Mỹ chưa mở cửa (21:30 giờ VN) nên hai
+chuỗi này mới tới 21/12; lúc chạy lại (22:06) nguồn đã có nến đang chạy của phiên 22/12. Không dòng nào mất;
+bốn chuỗi Yahoo còn lại giữ số dòng, chỉ đổi giá trị ngày 22/12 (cũng là giá trong phiên, lượt cron sau
+ghi đè).
+
+Phạm vi của phép kiểm: nến ngày được tải lại thật (414 mã, 93.846 dòng); khối ngoại không gọi nguồn vì
+collector lưu state đã xong trong ngày (bỏ qua 413 mã), nên phép kiểm này không cho biết gì về việc tải lại
+khối ngoại.
+
 ## 2. Benchmark
 
 ### 2.1 Lưu trữ: cách phân vùng và small files (`storage-20261130T123038Z`, 3 vòng)
