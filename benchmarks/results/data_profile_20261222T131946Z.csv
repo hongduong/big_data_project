@@ -1,0 +1,358 @@
+table,section,key,metric,value
+clean.daily_ohlcv,size,,rows,1059860
+clean.daily_ohlcv,size,,columns,11
+clean.daily_ohlcv,size,,value_columns,6
+clean.daily_ohlcv,size,,files,12
+clean.daily_ohlcv,size,,bytes,25329437
+clean.daily_ohlcv,size,,space_consumed_bytes,50658874
+clean.daily_ohlcv,null_rate,symbol,null_rate,0.0
+clean.daily_ohlcv,null_rate,trade_date,null_rate,0.0
+clean.daily_ohlcv,null_rate,open,null_rate,0.0
+clean.daily_ohlcv,null_rate,high,null_rate,0.0
+clean.daily_ohlcv,null_rate,low,null_rate,0.0
+clean.daily_ohlcv,null_rate,close,null_rate,0.0
+clean.daily_ohlcv,null_rate,raw_close,null_rate,0.999858
+clean.daily_ohlcv,null_rate,volume,null_rate,0.0
+clean.daily_ohlcv,null_rate,source,null_rate,0.0
+clean.daily_ohlcv,null_rate,available_at,null_rate,0.0
+clean.daily_ohlcv,null_rate,dq_flags,null_rate,0.0
+clean.daily_ohlcv,by_year,2015,rows,65290
+clean.daily_ohlcv,by_year,2016,rows,70064
+clean.daily_ohlcv,by_year,2017,rows,77315
+clean.daily_ohlcv,by_year,2018,rows,85399
+clean.daily_ohlcv,by_year,2019,rows,89980
+clean.daily_ohlcv,by_year,2020,rows,92719
+clean.daily_ohlcv,by_year,2021,rows,95199
+clean.daily_ohlcv,by_year,2022,rows,96364
+clean.daily_ohlcv,by_year,2023,rows,96985
+clean.daily_ohlcv,by_year,2024,rows,98071
+clean.daily_ohlcv,by_year,2025,rows,98477
+clean.daily_ohlcv,by_year,2026,rows,93997
+clean.daily_ohlcv,by_source,vci,rows,1059709
+clean.daily_ohlcv,by_source,vndirect,rows,151
+clean.daily_ohlcv,per_symbol,,n,414
+clean.daily_ohlcv,per_symbol,,min,22
+clean.daily_ohlcv,per_symbol,,median,2964.5
+clean.daily_ohlcv,per_symbol,,max,2988
+clean.daily_ohlcv,per_symbol,,mean,2560.048
+clean.foreign_flow,size,,rows,798529
+clean.foreign_flow,size,,columns,12
+clean.foreign_flow,size,,value_columns,7
+clean.foreign_flow,size,,files,9
+clean.foreign_flow,size,,bytes,20983606
+clean.foreign_flow,size,,space_consumed_bytes,41967212
+clean.foreign_flow,null_rate,symbol,null_rate,0.0
+clean.foreign_flow,null_rate,trade_date,null_rate,0.0
+clean.foreign_flow,null_rate,buy_vol,null_rate,0.0
+clean.foreign_flow,null_rate,sell_vol,null_rate,0.0
+clean.foreign_flow,null_rate,net_vol,null_rate,0.0
+clean.foreign_flow,null_rate,buy_val,null_rate,0.0
+clean.foreign_flow,null_rate,sell_val,null_rate,0.0
+clean.foreign_flow,null_rate,net_val,null_rate,0.0
+clean.foreign_flow,null_rate,room_left,null_rate,0.002647
+clean.foreign_flow,null_rate,source,null_rate,0.0
+clean.foreign_flow,null_rate,ingest_ts,null_rate,0.0
+clean.foreign_flow,null_rate,available_at,null_rate,0.0
+clean.foreign_flow,by_year,2018,rows,30202
+clean.foreign_flow,by_year,2019,rows,89981
+clean.foreign_flow,by_year,2020,rows,92718
+clean.foreign_flow,by_year,2021,rows,95199
+clean.foreign_flow,by_year,2022,rows,96359
+clean.foreign_flow,by_year,2023,rows,96985
+clean.foreign_flow,by_year,2024,rows,98900
+clean.foreign_flow,by_year,2025,rows,100010
+clean.foreign_flow,by_year,2026,rows,98175
+clean.foreign_flow,by_source,vndirect,rows,798529
+clean.foreign_flow,per_symbol,,n,413
+clean.foreign_flow,per_symbol,,min,22
+clean.foreign_flow,per_symbol,,median,2075
+clean.foreign_flow,per_symbol,,max,2075
+clean.foreign_flow,per_symbol,,mean,1933.484
+clean.company_profile,size,,rows,412
+clean.company_profile,size,,columns,9
+clean.company_profile,size,,value_columns,5
+clean.company_profile,size,,files,1
+clean.company_profile,size,,bytes,14842
+clean.company_profile,size,,space_consumed_bytes,29684
+clean.company_profile,null_rate,symbol,null_rate,0.0
+clean.company_profile,null_rate,snapshot_date,null_rate,0.0
+clean.company_profile,null_rate,exchange,null_rate,0.0
+clean.company_profile,null_rate,company_name,null_rate,0.0
+clean.company_profile,null_rate,icb_code,null_rate,0.004854
+clean.company_profile,null_rate,listed_date,null_rate,0.0
+clean.company_profile,null_rate,source,null_rate,0.0
+clean.company_profile,null_rate,ingest_ts,null_rate,0.0
+clean.company_profile,null_rate,available_at,null_rate,0.0
+clean.company_profile,by_year,2026,rows,412
+clean.company_profile,by_source,vndirect,rows,412
+clean.company_profile,per_symbol,,n,412
+clean.company_profile,per_symbol,,min,1
+clean.company_profile,per_symbol,,median,1.0
+clean.company_profile,per_symbol,,max,1
+clean.company_profile,per_symbol,,mean,1.0
+clean.macro_daily,size,,rows,29712
+clean.macro_daily,size,,columns,4
+clean.macro_daily,size,,value_columns,1
+clean.macro_daily,size,,files,1
+clean.macro_daily,size,,bytes,253310
+clean.macro_daily,size,,space_consumed_bytes,506620
+clean.macro_daily,null_rate,series_id,null_rate,0.0
+clean.macro_daily,null_rate,obs_date,null_rate,0.0
+clean.macro_daily,null_rate,value,null_rate,0.0
+clean.macro_daily,null_rate,available_at,null_rate,0.0
+clean.macro_daily,by_year,2015,rows,2279
+clean.macro_daily,by_year,2016,rows,2298
+clean.macro_daily,by_year,2017,rows,2523
+clean.macro_daily,by_year,2018,rows,2519
+clean.macro_daily,by_year,2019,rows,2531
+clean.macro_daily,by_year,2020,rows,2539
+clean.macro_daily,by_year,2021,rows,2529
+clean.macro_daily,by_year,2022,rows,2523
+clean.macro_daily,by_year,2023,rows,2519
+clean.macro_daily,by_year,2024,rows,2537
+clean.macro_daily,by_year,2025,rows,2521
+clean.macro_daily,by_year,2026,rows,2394
+clean.macro_daily,by_source,VND=X,rows,3118
+clean.macro_daily,by_source,VIXCLS,rows,3027
+clean.macro_daily,by_source,DCOILBRENTEU,rows,3021
+clean.macro_daily,by_source,^VIX,rows,3014
+clean.macro_daily,by_source,BZ=F,rows,3012
+clean.macro_daily,by_source,DX-Y.NYB,rows,3012
+clean.macro_daily,by_source,^GSPC,rows,3010
+clean.macro_daily,by_source,^TNX,rows,3009
+clean.macro_daily,by_source,DGS10,rows,2976
+clean.macro_daily,by_source,SP500,rows,2513
+clean.intraday_1m,size,,rows,27384896
+clean.intraday_1m,size,,columns,10
+clean.intraday_1m,size,,value_columns,6
+clean.intraday_1m,size,,files,40
+clean.intraday_1m,size,,bytes,357455387
+clean.intraday_1m,size,,space_consumed_bytes,714941206
+clean.intraday_1m,null_rate,symbol,null_rate,0.0
+clean.intraday_1m,null_rate,bar_ts,null_rate,0.0
+clean.intraday_1m,null_rate,open,null_rate,0.0
+clean.intraday_1m,null_rate,high,null_rate,0.0
+clean.intraday_1m,null_rate,low,null_rate,0.0
+clean.intraday_1m,null_rate,close,null_rate,0.0
+clean.intraday_1m,null_rate,volume,null_rate,0.0
+clean.intraday_1m,null_rate,source,null_rate,0.0
+clean.intraday_1m,null_rate,trade_date,null_rate,0.0
+clean.intraday_1m,null_rate,available_at,null_rate,0.0
+clean.intraday_1m,by_year,2023,rows,2707669
+clean.intraday_1m,by_year,2024,rows,8525056
+clean.intraday_1m,by_year,2025,rows,8755146
+clean.intraday_1m,by_year,2026,rows,7397025
+clean.intraday_1m,by_source,vci,rows,27384896
+clean.intraday_1m,per_symbol,,n,412
+clean.intraday_1m,per_symbol,,min,340
+clean.intraday_1m,per_symbol,,median,44027.0
+clean.intraday_1m,per_symbol,,max,188717
+clean.intraday_1m,per_symbol,,mean,66468.194
+clean.market_news,size,,rows,130
+clean.market_news,size,,columns,10
+clean.market_news,size,,value_columns,6
+clean.market_news,size,,files,1
+clean.market_news,size,,bytes,43682
+clean.market_news,size,,space_consumed_bytes,87364
+clean.market_news,null_rate,news_id,null_rate,0.0
+clean.market_news,null_rate,feed,null_rate,0.0
+clean.market_news,null_rate,title,null_rate,0.0
+clean.market_news,null_rate,link,null_rate,0.0
+clean.market_news,null_rate,summary,null_rate,0.0
+clean.market_news,null_rate,published_ts,null_rate,0.0
+clean.market_news,null_rate,produced_ts,null_rate,0.0
+clean.market_news,null_rate,source,null_rate,0.0
+clean.market_news,null_rate,ingest_ts,null_rate,0.0
+clean.market_news,null_rate,available_at,null_rate,0.0
+clean.market_news,by_year,2026,rows,130
+clean.market_news,by_source,vnexpress,rows,60
+clean.market_news,by_source,cafef,rows,50
+clean.market_news,by_source,vietstock,rows,20
+clean.trading_calendar,size,,rows,4370
+clean.trading_calendar,size,,columns,2
+clean.trading_calendar,size,,value_columns,1
+clean.trading_calendar,size,,files,1
+clean.trading_calendar,size,,bytes,18498
+clean.trading_calendar,size,,space_consumed_bytes,36996
+clean.trading_calendar,null_rate,trade_date,null_rate,0.0
+clean.trading_calendar,null_rate,is_trading_day,null_rate,0.0
+clean.trading_calendar,by_year,2015,rows,361
+clean.trading_calendar,by_year,2016,rows,366
+clean.trading_calendar,by_year,2017,rows,365
+clean.trading_calendar,by_year,2018,rows,365
+clean.trading_calendar,by_year,2019,rows,365
+clean.trading_calendar,by_year,2020,rows,366
+clean.trading_calendar,by_year,2021,rows,365
+clean.trading_calendar,by_year,2022,rows,365
+clean.trading_calendar,by_year,2023,rows,365
+clean.trading_calendar,by_year,2024,rows,366
+clean.trading_calendar,by_year,2025,rows,365
+clean.trading_calendar,by_year,2026,rows,356
+curated.market_daily,size,,rows,2988
+curated.market_daily,size,,columns,8
+curated.market_daily,size,,value_columns,7
+curated.market_daily,size,,files,1
+curated.market_daily,size,,bytes,97735
+curated.market_daily,size,,space_consumed_bytes,195470
+curated.market_daily,null_rate,trade_date,null_rate,0.0
+curated.market_daily,null_rate,advancers,null_rate,0.0
+curated.market_daily,null_rate,decliners,null_rate,0.0
+curated.market_daily,null_rate,unchanged,null_rate,0.0
+curated.market_daily,null_rate,total_volume,null_rate,0.0
+curated.market_daily,null_rate,total_value,null_rate,0.0
+curated.market_daily,null_rate,foreign_net_val,null_rate,0.307229
+curated.market_daily,null_rate,vnindex_close,null_rate,0.0
+curated.market_daily,by_year,2015,rows,248
+curated.market_daily,by_year,2016,rows,251
+curated.market_daily,by_year,2017,rows,250
+curated.market_daily,by_year,2018,rows,250
+curated.market_daily,by_year,2019,rows,250
+curated.market_daily,by_year,2020,rows,252
+curated.market_daily,by_year,2021,rows,250
+curated.market_daily,by_year,2022,rows,249
+curated.market_daily,by_year,2023,rows,249
+curated.market_daily,by_year,2024,rows,250
+curated.market_daily,by_year,2025,rows,249
+curated.market_daily,by_year,2026,rows,240
+curated.symbol_daily_features,size,,rows,951841
+curated.symbol_daily_features,size,,columns,12
+curated.symbol_daily_features,size,,value_columns,8
+curated.symbol_daily_features,size,,files,4
+curated.symbol_daily_features,size,,bytes,44456005
+curated.symbol_daily_features,size,,space_consumed_bytes,88912010
+curated.symbol_daily_features,null_rate,symbol,null_rate,0.0
+curated.symbol_daily_features,null_rate,trade_date,null_rate,0.0
+curated.symbol_daily_features,null_rate,ret_1d,null_rate,0.000433
+curated.symbol_daily_features,null_rate,ret_5d,null_rate,0.002164
+curated.symbol_daily_features,null_rate,ret_20d,null_rate,0.008657
+curated.symbol_daily_features,null_rate,vol_20d,null_rate,0.008657
+curated.symbol_daily_features,null_rate,volume_ratio_20d,null_rate,0.009317
+curated.symbol_daily_features,null_rate,foreign_net_5d,null_rate,0.237907
+curated.symbol_daily_features,null_rate,macro_vol_20d,null_rate,0.004798
+curated.symbol_daily_features,null_rate,sp500_ret_1d,null_rate,0.000227
+curated.symbol_daily_features,null_rate,feature_available_at,null_rate,0.0
+curated.symbol_daily_features,null_rate,label_up_t5,null_rate,0.002164
+curated.symbol_daily_features,by_year,2015,rows,55432
+curated.symbol_daily_features,by_year,2016,rows,58967
+curated.symbol_daily_features,by_year,2017,rows,64287
+curated.symbol_daily_features,by_year,2018,rows,70984
+curated.symbol_daily_features,by_year,2019,rows,76304
+curated.symbol_daily_features,by_year,2020,rows,79866
+curated.symbol_daily_features,by_year,2021,rows,85716
+curated.symbol_daily_features,by_year,2022,rows,90109
+curated.symbol_daily_features,by_year,2023,rows,91145
+curated.symbol_daily_features,by_year,2024,rows,93028
+curated.symbol_daily_features,by_year,2025,rows,93744
+curated.symbol_daily_features,by_year,2026,rows,92259
+curated.symbol_daily_features,per_symbol,,n,412
+curated.symbol_daily_features,per_symbol,,min,22
+curated.symbol_daily_features,per_symbol,,median,2895.5
+curated.symbol_daily_features,per_symbol,,max,2988
+curated.symbol_daily_features,per_symbol,,mean,2310.294
+curated.dq_report,size,,rows,555
+curated.dq_report,size,,columns,7
+curated.dq_report,size,,value_columns,4
+curated.dq_report,size,,files,11
+curated.dq_report,size,,bytes,38586
+curated.dq_report,size,,space_consumed_bytes,77172
+curated.dq_report,null_rate,run_id,null_rate,0.0
+curated.dq_report,null_rate,table_name,null_rate,0.0
+curated.dq_report,null_rate,check_name,null_rate,0.0
+curated.dq_report,null_rate,metric_value,null_rate,0.0
+curated.dq_report,null_rate,threshold,null_rate,0.776577
+curated.dq_report,null_rate,passed,null_rate,0.0
+curated.dq_report,null_rate,run_ts,null_rate,0.0
+curated.dq_report,by_year,2026,rows,555
+curated.ml_results,size,,rows,24
+curated.ml_results,size,,columns,10
+curated.ml_results,size,,value_columns,7
+curated.ml_results,size,,files,1
+curated.ml_results,size,,bytes,3803
+curated.ml_results,size,,space_consumed_bytes,7606
+curated.ml_results,null_rate,run_id,null_rate,0.0
+curated.ml_results,null_rate,scenario,null_rate,0.0
+curated.ml_results,null_rate,model,null_rate,0.0
+curated.ml_results,null_rate,accuracy,null_rate,0.0
+curated.ml_results,null_rate,f1_macro,null_rate,0.0
+curated.ml_results,null_rate,auc,null_rate,0.0
+curated.ml_results,null_rate,train_start,null_rate,0.0
+curated.ml_results,null_rate,train_end,null_rate,0.0
+curated.ml_results,null_rate,test_start,null_rate,0.0
+curated.ml_results,null_rate,test_end,null_rate,0.0
+curated.ml_leakage_guard,size,,rows,4
+curated.ml_leakage_guard,size,,columns,10
+curated.ml_leakage_guard,size,,value_columns,8
+curated.ml_leakage_guard,size,,files,1
+curated.ml_leakage_guard,size,,bytes,3666
+curated.ml_leakage_guard,size,,space_consumed_bytes,7332
+curated.ml_leakage_guard,null_rate,run_id,null_rate,0.0
+curated.ml_leakage_guard,null_rate,scenario,null_rate,0.0
+curated.ml_leakage_guard,null_rate,rule,null_rate,0.0
+curated.ml_leakage_guard,null_rate,rows_checked,null_rate,0.0
+curated.ml_leakage_guard,null_rate,violations,null_rate,0.0
+curated.ml_leakage_guard,null_rate,rows_using_unavailable,null_rate,0.75
+curated.ml_leakage_guard,null_rate,rows_using_unavailable_macro_vol,null_rate,0.75
+curated.ml_leakage_guard,null_rate,rows_using_unavailable_sp500,null_rate,0.75
+curated.ml_leakage_guard,null_rate,expected_violations,null_rate,0.0
+curated.ml_leakage_guard,null_rate,run_ts,null_rate,0.0
+curated.ml_leakage_guard,by_year,2026,rows,4
+clean.company_profile,by_industry,Bất động sản,symbols,61
+clean.company_profile,by_industry,Bất động sản,rows_daily_ohlcv,159224
+clean.company_profile,by_industry,Bất động sản,rows_intraday_1m,5684221
+clean.company_profile,by_industry,Xây dựng & Vật liệu,symbols,54
+clean.company_profile,by_industry,Xây dựng & Vật liệu,rows_daily_ohlcv,137744
+clean.company_profile,by_industry,Xây dựng & Vật liệu,rows_intraday_1m,2383979
+clean.company_profile,by_industry,Hàng hóa và dịch vụ công nghiệp,symbols,47
+clean.company_profile,by_industry,Hàng hóa và dịch vụ công nghiệp,rows_daily_ohlcv,122213
+clean.company_profile,by_industry,Hàng hóa và dịch vụ công nghiệp,rows_intraday_1m,2429534
+clean.company_profile,by_industry,Thực phẩm & Đồ uống,symbols,34
+clean.company_profile,by_industry,Thực phẩm & Đồ uống,rows_daily_ohlcv,89025
+clean.company_profile,by_industry,Thực phẩm & Đồ uống,rows_intraday_1m,2335019
+clean.company_profile,by_industry,Dịch vụ tiện ích,symbols,33
+clean.company_profile,by_industry,Dịch vụ tiện ích,rows_daily_ohlcv,89127
+clean.company_profile,by_industry,Dịch vụ tiện ích,rows_intraday_1m,1236268
+clean.company_profile,by_industry,Đồ dùng cá nhân và đồ gia dụng,symbols,25
+clean.company_profile,by_industry,Đồ dùng cá nhân và đồ gia dụng,rows_daily_ohlcv,63244
+clean.company_profile,by_industry,Đồ dùng cá nhân và đồ gia dụng,rows_intraday_1m,896015
+clean.company_profile,by_industry,Tài nguyên,symbols,24
+clean.company_profile,by_industry,Tài nguyên,rows_daily_ohlcv,63430
+clean.company_profile,by_industry,Tài nguyên,rows_intraday_1m,1419596
+clean.company_profile,by_industry,Dịch vụ tài chính,symbols,22
+clean.company_profile,by_industry,Dịch vụ tài chính,rows_daily_ohlcv,48407
+clean.company_profile,by_industry,Dịch vụ tài chính,rows_intraday_1m,2394712
+clean.company_profile,by_industry,Hóa chất,symbols,22
+clean.company_profile,by_industry,Hóa chất,rows_daily_ohlcv,58453
+clean.company_profile,by_industry,Hóa chất,rows_intraday_1m,1474034
+clean.company_profile,by_industry,Ngân hàng,symbols,22
+clean.company_profile,by_industry,Ngân hàng,rows_daily_ohlcv,50632
+clean.company_profile,by_industry,Ngân hàng,rows_intraday_1m,3320738
+clean.company_profile,by_industry,Dịch vụ bán lẻ,symbols,18
+clean.company_profile,by_industry,Dịch vụ bán lẻ,rows_daily_ohlcv,47066
+clean.company_profile,by_industry,Dịch vụ bán lẻ,rows_intraday_1m,1029186
+clean.company_profile,by_industry,Y tế,symbols,12
+clean.company_profile,by_industry,Y tế,rows_daily_ohlcv,33121
+clean.company_profile,by_industry,Y tế,rows_intraday_1m,335101
+clean.company_profile,by_industry,Công nghệ,symbols,9
+clean.company_profile,by_industry,Công nghệ,rows_daily_ohlcv,25602
+clean.company_profile,by_industry,Công nghệ,rows_intraday_1m,613263
+clean.company_profile,by_industry,Du lịch & Giải trí,symbols,8
+clean.company_profile,by_industry,Du lịch & Giải trí,rows_daily_ohlcv,19768
+clean.company_profile,by_industry,Du lịch & Giải trí,rows_intraday_1m,346485
+clean.company_profile,by_industry,Ôtô & linh kiện phụ tùng,symbols,6
+clean.company_profile,by_industry,Ôtô & linh kiện phụ tùng,rows_daily_ohlcv,15924
+clean.company_profile,by_industry,Ôtô & linh kiện phụ tùng,rows_intraday_1m,341764
+clean.company_profile,by_industry,Bảo hiểm,symbols,5
+clean.company_profile,by_industry,Bảo hiểm,rows_daily_ohlcv,14309
+clean.company_profile,by_industry,Bảo hiểm,rows_intraday_1m,314519
+clean.company_profile,by_industry,Dầu khí,symbols,4
+clean.company_profile,by_industry,Dầu khí,rows_daily_ohlcv,9979
+clean.company_profile,by_industry,Dầu khí,rows_intraday_1m,551250
+clean.company_profile,by_industry,Phương tiện truyền thông,symbols,3
+clean.company_profile,by_industry,Phương tiện truyền thông,rows_daily_ohlcv,6775
+clean.company_profile,by_industry,Phương tiện truyền thông,rows_intraday_1m,136753
+clean.company_profile,by_industry,Viễn thông,symbols,1
+clean.company_profile,by_industry,Viễn thông,rows_daily_ohlcv,2282
+clean.company_profile,by_industry,Viễn thông,rows_intraday_1m,140592
+clean.company_profile,by_industry,Không rõ,symbols,2
+clean.company_profile,by_industry,Không rõ,rows_daily_ohlcv,58
+clean.company_profile,by_industry,Không rõ,rows_intraday_1m,1867
