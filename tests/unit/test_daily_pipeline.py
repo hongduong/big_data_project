@@ -72,7 +72,15 @@ def test_file_cron():
     text = (REPO / "conf" / "cron" / "stocklake.cron").read_text(encoding="utf-8")
     jobs = [ln for ln in text.splitlines() if ln and not ln.startswith("#") and "=" not in ln[:12]]
     by_tag = {ln.rsplit("# ", 1)[-1]: ln for ln in jobs}
-    assert set(by_tag) == {"stocklake-realtime-start", "stocklake-realtime-stop", "stocklake-daily"}
+    assert set(by_tag) == {
+        "stocklake-reboot",
+        "stocklake-realtime-start",
+        "stocklake-realtime-stop",
+        "stocklake-daily",
+    }
+    boot = by_tag["stocklake-reboot"]
+    assert boot.startswith("@reboot sleep 120") and "make up && make health" in boot
+    assert "logs/cron/reboot.log" in boot
     start, stop, daily = (
         by_tag[f"stocklake-{t}"] for t in ("realtime-start", "realtime-stop", "daily")
     )

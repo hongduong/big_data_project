@@ -6,10 +6,13 @@
 #   lệnh make của hai dòng này ghi thêm vào ~/logs/realtime/cron.log.
 # V6: 18:00 giờ VN, thứ 2–6 (sau giờ đóng cửa; script tự từ chối nếu rơi vào 8:45–15:15).
 # Log do script ghi: ~/logs/cron/daily_<YYYYmmdd_HHMMSS>.log; stdout/stderr của cron bỏ đi.
+# Sau khi PC khởi động lại: @reboot chờ 2 phút (Docker, mạng Tailscale lên) rồi make up && make health,
+#   log ~/logs/cron/reboot.log. Container cố ý không có restart policy (benchmark kill container).
 # Cụm phải đang chạy (make up); lượt chạy khi cụm tắt sẽ dừng ở bước health (mã khác 0, có log).
 CRON_TZ=Asia/Ho_Chi_Minh
 SHELL=/bin/bash
 PATH=/usr/local/bin:/usr/bin:/bin
+@reboot sleep 120; mkdir -p "$HOME/logs/cron" && cd "$HOME/big_data_project" && { date; make up && make health; } >> "$HOME/logs/cron/reboot.log" 2>&1 # stocklake-reboot
 55 8 * * 1-5 mkdir -p "$HOME/logs/realtime" && cd "$HOME/big_data_project" && { date; make produce-intraday; } >> "$HOME/logs/realtime/cron.log" 2>&1 # stocklake-realtime-start
 5 15 * * 1-5 cd "$HOME/big_data_project" && { date; make produce-intraday-stop; make stream-intraday-once; } >> "$HOME/logs/realtime/cron.log" 2>&1 # stocklake-realtime-stop
 0 18 * * 1-5 cd "$HOME/big_data_project" && scripts/daily_pipeline.sh --days 5 >/dev/null 2>&1 # stocklake-daily
