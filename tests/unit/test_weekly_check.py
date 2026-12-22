@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import importlib.util
 import json
 from pathlib import Path
@@ -81,6 +82,13 @@ def test_main_luu_moc_va_so_voi_lan_truoc(tmp_path, capsys):
     # ngày thứ 4 không có log pipeline
     assert _run(tmp_path, _counts(a=8), now="2026-12-23 20:00") == 1
     assert "2026-12-23: không có lượt chạy" in capsys.readouterr().out
+
+
+def test_ngay_truoc_khi_cai_cron_khong_tinh_la_thieu(tmp_path):
+    (tmp_path / "daily_20261221_180001.log").write_text(OK_LOG, encoding="utf-8")
+    now = dt.datetime(2026, 12, 23, 20, 0)
+    warns = wc.cron_section(tmp_path, tmp_path, now, 7)[1]
+    assert warns == [f"pipeline 2026-12-{d}: không có lượt chạy" for d in (22, 23)]
 
 
 def test_dung_luong_day():

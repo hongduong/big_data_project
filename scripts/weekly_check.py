@@ -108,6 +108,8 @@ def read(path: Path) -> str:
 
 def cron_section(cron_dir: Path, realtime_dir: Path, now: dt.datetime, days: int):
     lines, warns = [], []
+    # Ngày trước log đầu tiên là trước khi cài cron: không tính là thiếu lượt.
+    first = min((p.name[6:14] for p in cron_dir.glob("daily_*.log")), default="")
     window = [now.date() - dt.timedelta(days=i) for i in range(days - 1, -1, -1)]
     for day in window:
         logs = sorted(cron_dir.glob(f"daily_{day:%Y%m%d}_*.log"))
@@ -126,7 +128,7 @@ def cron_section(cron_dir: Path, realtime_dir: Path, now: dt.datetime, days: int
             if s["blocked"]:
                 warns.append(f"pipeline {day}: nguồn chặn {blocked}")
             warns += [f"DQ {k} {day}: đạt {a}/{b}" for k, (a, b) in s["dq"].items() if a < b]
-        due = day < now.date() or now.hour >= 19
+        due = f"{day:%Y%m%d}" >= first and (day < now.date() or now.hour >= 19)
         if not logs and day.isoweekday() <= 5 and due:
             lines.append(f"  {day} KHÔNG CÓ LƯỢT (PC hoặc cron tắt?)")
             warns.append(f"pipeline {day}: không có lượt chạy")
