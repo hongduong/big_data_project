@@ -35,9 +35,11 @@
 <rect x="270" y="275" width="200" height="46" rx="6" fill="#eefaf3" stroke="#1baf7a" stroke-width="1.5"/>
 <text x="370.0" y="294.1" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">Replay simulator</text>
 <text x="370.0" y="311.1" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">phát lại nến phút lịch sử</text>
-<rect x="270" y="405" width="200" height="46" rx="6" fill="#ffffff" stroke="#1baf7a" stroke-width="1.5" stroke-dasharray="5 4"/>
-<text x="370.0" y="424.1" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">cron 18:00 thứ 2–6</text>
-<text x="370.0" y="441.1" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">make daily: tải → clean → DQ</text>
+<rect x="195" y="405" width="245" height="82" rx="6" fill="#ffffff" stroke="#1baf7a" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="317.5" y="425.1" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">cron thứ 2–6 (giờ VN)</text>
+<text x="317.5" y="442.1" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">8:55: bật producer realtime</text>
+<text x="317.5" y="459.1" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">15:05: dừng producer, Kafka → raw</text>
+<text x="317.5" y="476.1" text-anchor="middle" font-size="12" font-weight="400" fill="#6b6a64">18:00: make daily: tải → clean → DQ</text>
 <path d="M370,405 L370,383" fill="none" stroke="#8a8982" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ad)"/>
 <rect x="525" y="175" width="170" height="100" rx="6" fill="#fff6e5" stroke="#eda100" stroke-width="1.5"/>
 <text x="610.0" y="204.1" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1f">Kafka 3.9 (KRaft)</text>

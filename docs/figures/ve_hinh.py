@@ -125,11 +125,16 @@ s += box(270, 155, 200, 46, ["Intraday producer", "VCI realtime, VN30"], C["col"
 s += box(270, 215, 200, 46, ["RSS producer", "tin tức"], C["col"], C["colS"])
 s += box(270, 275, 200, 46, ["Replay simulator", "phát lại nến phút lịch sử"], C["col"], C["colS"])
 s += box(
-    270,
+    195,
     405,
-    200,
-    46,
-    ["cron 18:00 thứ 2–6", "make daily: tải → clean → DQ"],
+    245,
+    82,
+    [
+        "cron thứ 2–6 (giờ VN)",
+        "8:55: bật producer realtime",
+        "15:05: dừng producer, Kafka → raw",
+        "18:00: make daily: tải → clean → DQ",
+    ],
     "#ffffff",
     C["colS"],
     dash=True,
