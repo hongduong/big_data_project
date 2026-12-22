@@ -128,8 +128,9 @@ trường, Khối ngoại, Chất lượng dữ liệu, Mô hình, Benchmark).
 `make daily` (= `scripts/daily_pipeline.sh`) cập nhật dữ liệu sau giờ đóng cửa: `make health` →
 danh sách mã HOSE từ `clean/company_profile` (`jobs/ingest/universe_symbols.py`, đọc WebHDFS) →
 nến ngày 412 mã + VNINDEX, VN30 → khối ngoại 412 mã + VNINDEX → vĩ mô → `make etl-clean` (tăng
-dần) → `make etl-clean-ref` → `make dq` → `make curated` → `make counts`. Mỗi lần tải lấy 5 ngày
-gần nhất (`--days N`), 1 request/giây mỗi nguồn, khoảng 15 phút cho 412 mã.
+dần) → `make etl-clean-ref` → `make dq` → `make curated` → `make counts`. Nến ngày lấy trọn năm chứa
+5 ngày gần nhất (`--days N`); khối ngoại và vĩ mô lấy lại cả lịch sử (collector ghi đè nguyên file).
+1 request/giây mỗi nguồn, khoảng 35 phút cho 412 mã.
 
 | Lệnh | Việc |
 |---|---|
@@ -143,12 +144,65 @@ gần nhất (`--days N`), 1 request/giây mỗi nguồn, khoảng 15 phút cho 
   cuối cùng thoát mã 5. Bước ETL/DQ/curated lỗi thì dừng ngay.
 - Chạy lại cùng ngày: job ingest có state và ghi đè theo khoá, job clean khử trùng, nên số dòng
   clean không đổi.
-- Cài lịch (18:00 thứ 2–6, giờ VN), chỉ khi nhóm đã duyệt; cụm phải chạy liên tục những ngày đó:
+- Cài lịch (4 dòng gắn thẻ `# stocklake-*`: `@reboot` bật lại cụm, 8:55 và 15:05 cho realtime,
+  18:00 cho pipeline ngày; giờ VN), chỉ khi nhóm đã duyệt; cụm phải chạy liên tục những ngày đó:
 
 ```bash
 crontab -l 2>/dev/null | cat - conf/cron/stocklake.cron | crontab -   # cài
 crontab -l | grep -vxFf conf/cron/stocklake.cron | crontab -                    # gỡ
 ```
+
+### Vận hành dài ngày
+
+Lịch cron tự chạy mỗi ngày làm việc. Việc cần người làm:
+
+| Khi nào | Việc |
+|---|---|
+| Mỗi tuần một lần, ngoài 18:00–19:00 | `make weekly-check` (khoảng 1 phút, chỉ đọc) |
+| Có cảnh báo DQ nến phút `..._fixed_ratio_run_unexplained` | Có mã vừa được nguồn điều chỉnh giá. Tải lại nến phút (lệnh dưới), ngoài 8:55–15:05 và 18:00–19:00 |
+| PC khởi động lại | Không phải làm gì: dòng `@reboot` chờ 2 phút rồi chạy `make up && make health`, log ở `~/logs/cron/reboot.log`. Nếu khởi động lại trong phiên (8:55–15:00) thì chạy thêm `make produce-intraday`, vì cron chỉ bật producer lúc 8:55 |
+| Trước buổi bảo vệ | Sao lưu ra `~/backups/stocklake-<ngày>/` (lệnh dưới) |
+
+`make weekly-check` in và ghi ra `~/logs/weekly/<ngày>.log`: `make health`; các lượt cron 7 ngày gần
+nhất (giờ, mã thoát, 429/403, DQ, ngày làm việc không có lượt nào); số dòng từng bảng so với lần kiểm
+trước; dung lượng HDFS và đĩa host. Mỗi lần kiểm lưu mốc `~/logs/weekly/counts_<ts>.json`. Mã thoát 1
+khi có cảnh báo: bảng giảm dòng, lượt cron lỗi hoặc thiếu, nguồn chặn, DQ không đạt, block HDFS thiếu,
+đĩa dùng từ 80%. Bảng giảm dòng: chưa chạy lại gì, so với bản sao lưu trước (sự cố 21/12/2026,
+`ket_qua_bao_cao.md` mục 1.4).
+
+Tải lại nến phút (1 request/giây, khoảng 13 phút; gặp 429/403 job tự dừng với mã 2, không thử lại):
+
+```bash
+SYMS=$(docker exec collector python jobs/ingest/universe_symbols.py) && make ingest-intraday-history SYMBOLS="$SYMS" && make etl-clean && make dq-intraday
+```
+
+Sao lưu `/data`, `/checkpoints` và collector state (chỉ đọc HDFS, khoảng 1,2GB; ngoài giờ cron):
+
+```bash
+B=~/backups/stocklake-$(date +%Y%m%d); T=/tmp/bk
+test ! -e "$B" && mkdir -p "$B/collector_state" && \
+docker exec namenode bash -c "rm -rf $T && mkdir -p $T && hdfs dfs -get /data /checkpoints $T/" && \
+docker cp namenode:$T/data "$B/data" && docker cp namenode:$T/checkpoints "$B/checkpoints" && \
+docker cp -a collector:/opt/stocklake/state/. "$B/collector_state/" && docker exec namenode rm -rf $T
+docker exec namenode hdfs dfs -count /data /checkpoints   # cột 2, 3: số file, số byte
+for d in data checkpoints; do find "$B/$d" -type f -printf '%s\n' | awk -v d=$d '{n++; s+=$1} END {print d, n, s}'; done
+```
+
+Hai lệnh cuối phải cho cùng số file và số byte.
+
+### Khi xong môn
+
+Chạy trên PC, ngoài giờ cron, theo thứ tự. Sao lưu trước (lệnh ở trên).
+
+```bash
+crontab -l | grep -vxFf conf/cron/stocklake.cron | crontab -   # gỡ cả 4 dòng cron
+crontab -l | grep -c stocklake-                                # phải in 0
+make produce-intraday-stop
+make down
+```
+
+`make down` giữ nguyên volume; `make up` bật lại với đủ dữ liệu. KHÔNG chạy `make clean-all`: lệnh đó
+xoá mọi volume và không hoàn tác được.
 
 ## 6. Benchmark
 
