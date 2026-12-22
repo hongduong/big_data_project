@@ -35,6 +35,7 @@ MACRO_ARGS   ?=
 FLOW_ARGS    ?=
 # Daily pipeline (V6): scripts/daily_pipeline.sh [--days N] [--dry-run].
 DAILY_ARGS   ?=
+WEEKLY_ARGS  ?=
 PROFILE_ARGS ?=
 DATA_PROFILE_ARGS ?=
 RSS_ARGS     ?= --max-polls 1
@@ -67,7 +68,7 @@ endif
         ingest-macro ingest-foreign-flow ingest-profile \
         rss-once stream-news-once dq dq-tables counts curated market-sql ml \
         bench-storage bench-scaleout bench-streaming bench-fault bench-fault-consumer bench-summary \
-        bench-export-curated daily profile
+        bench-export-curated daily weekly-check profile
 
 help:
 	@echo "Targets:"
@@ -107,6 +108,8 @@ help:
 	@echo "  counts             row counts and date ranges of every raw/clean/curated table"
 	@echo "  daily [DAILY_ARGS='--days 5 --dry-run']   daily pipeline: daily bars, foreign flow, macro -> clean"
 	@echo "                     -> DQ -> curated -> counts (log ~/logs/cron/; refuses trading hours; cron: conf/cron/)"
+	@echo "  weekly-check [WEEKLY_ARGS=]   read-only weekly check: health, 7 days of cron logs, counts vs last"
+	@echo "                     check, HDFS and host disk (log ~/logs/weekly/<date>.log; exit 1 on warnings)"
 	@echo "  curated [CURATED_ARGS=]   build curated market_daily and symbol_daily_features from clean"
 	@echo "  market-sql         Spark SQL analytics: market, breadth, liquidity, foreign flow (JSON)"
 	@echo "  ml [ML_ARGS=]      Logistic Regression T+5, naive baselines, leakage scenarios -> curated/ml_results"
@@ -425,6 +428,9 @@ bench-export-curated:
 
 daily:
 	@scripts/daily_pipeline.sh $(DAILY_ARGS)
+
+weekly-check:
+	@scripts/weekly_check.sh $(WEEKLY_ARGS)
 
 # Read-only: row counts, null rates, by year / source / symbol / ICB industry, sizes (V10).
 # DATA_PROFILE_ARGS goes to the Spark side, e.g. DATA_PROFILE_ARGS="--tables clean.daily_ohlcv".
