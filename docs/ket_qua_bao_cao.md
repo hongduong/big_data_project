@@ -211,6 +211,44 @@ Phạm vi của phép kiểm: nến ngày được tải lại thật (414 mã, 
 collector lưu state đã xong trong ngày (bỏ qua 413 mã), nên phép kiểm này không cho biết gì về việc tải lại
 khối ngoại.
 
+**Chạy lại cùng ngày lần 2 (23/12/2026, 18:41–18:56).** Lặp lại phép kiểm trên, lần này cả hai lượt đều
+trước giờ thị trường Mỹ mở cửa (21:30 giờ VN): sau lượt cron 18:00 (xong 18:35:01), chạy `make counts` →
+`make daily` → `make counts`. `make daily` mã thoát 0, 13 phút 56 giây, 0 lỗi 429/403, log
+`~/logs/cron/daily_20261223_184113.log`; nhật ký phép đo `~/logs/phaseB/v6_rerun_20261223.log`.
+
+| Bảng | Trước (`counts_20261223T114100Z.json`) | Sau (`counts_20261223T115600Z.json`) | Chênh |
+|---|---:|---:|---:|
+| clean `daily_ohlcv` | 1.060.283 | 1.060.283 | 0 |
+| clean `intraday_1m` | 27.390.882 | 27.390.882 | 0 |
+| clean `foreign_flow` | 798.942 | 798.942 | 0 |
+| clean `macro_daily` | 29.714 | 29.714 | 0 |
+| clean `company_profile` | 412 | 412 | 0 |
+| clean `market_news` | 130 | 130 | 0 |
+| clean `trading_calendar` | 4.371 | 4.371 | 0 |
+| curated `market_daily` | 2.989 | 2.989 | 0 |
+| curated `symbol_daily_features` | 952.262 | 952.262 | 0 |
+| raw `macro_daily` | 30.097 | 30.097 | 0 |
+| curated `dq_report` (tăng là bình thường) | 789 | 906 | +117 |
+
+Các bảng raw khác không đổi. Kết quả: 9/9 bảng cần giữ nguyên không đổi số dòng, **đạt tiêu chí V6**.
+
+DQ: `dq-tables-20261223T115115-449bbd` đạt 10/10; `dq-intraday-20261223T115220-4bde1f` **không đạt**, 7/8.
+Kiểm không đạt là `intraday_close_symbols_fixed_ratio_run_unexplained` = 2 (ngưỡng 0), do CCI và CMG: lượt
+cron 18:00 cùng ngày phát hiện nguồn điều chỉnh giá hai mã này (hệ số 0,9741 và 0,9091) và đã lấy lại nến
+ngày các năm cũ, còn nến phút lịch sử vẫn là giá trước điều chỉnh (nến phút = 1,0266 và 1,1 lần nến ngày).
+Lượt cron cũng không đạt đúng kiểm này. Cùng nguyên nhân với BMI ngày 22/12; hết khi chạy
+`make ingest-intraday-history` (chưa chạy). Ngưỡng giữ nguyên.
+
+Phạm vi của phép kiểm: nến ngày (414 mã, 94.269 dòng) và 6 chuỗi Yahoo được tải lại thật; khối ngoại không
+được tải lại vì collector lưu state đã xong trong ngày (`skipped=413`); nến phút lịch sử không thuộc
+pipeline ngày.
+
+Phép kiểm chỉ so hai lượt trong cùng ngày nên không thấy thay đổi giữa hai ngày. So raw vĩ mô trước lượt chạy
+lại với các lượt 22/12: sau lượt cron 23/12, bốn chuỗi `^GSPC`, `^TNX`, `^VIX`, `DX-Y.NYB` thiếu ngày 22/12 dù
+hôm trước đã có (`^GSPC`, `^TNX` ở lượt 22:06, hai chuỗi kia ở lượt 18:26). Các lượt 23/12 không nhận được
+giá đóng cửa 22/12 của bốn chuỗi này từ Yahoo, và collector ghi đè nguyên file. Log không cho biết nguồn
+thiếu dòng hay trả giá trống. Chưa xử lý.
+
 ## 2. Benchmark
 
 ### 2.1 Lưu trữ: cách phân vùng và small files (`storage-20261130T123038Z`, 3 vòng)
